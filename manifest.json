@@ -1,0 +1,50 @@
+{
+  "name": "Focus Lock - Deep Focus Timer",
+  "short_name": "Focus Lock",
+  "version": "2.0.0",
+  "description": "Discipline by design. A premium focus timer that helps you work deeply by actively limiting distractions.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait-primary",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "https://placehold.co/192x192/09090b/fafafa/png?text=FL",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://placehold.co/512x512/09090b/fafafa/png?text=FL",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://placehold.co/192x192/09090b/fafafa/png?text=FL",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [],
+  "prefer_related_applications": false,
+  "related_applications": [],
+  "shortcuts": [
+    {
+      "name": "Start Focus Session",
+      "short_name": "Focus",
+      "description": "Start a new focus session",
+      "url": "/?action=start",
+      "icons": [
+        {
+          "src": "https://placehold.co/96x96/09090b/fafafa/png?text=F",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ]
+}

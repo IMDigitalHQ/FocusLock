@@ -1,0 +1,56 @@
+import React, { useEffect } from 'react';
+import { FocusGuard } from './components/FocusGuard';
+import { useStore } from './store';
+import { useTheme } from './hooks/useTheme';
+import { initializeIntegrityMonitoring } from './lib/integrity';
+import { UpdateBanner } from './components/ui/UpdateBanner';
+import { UpdatedNotification } from './components/ui/UpdatedNotification';
+
+/**
+ * Global event handlers and integrity monitoring
+ */
+const GlobalEvents: React.FC = () => {
+    const { enterEmergency, initialize } = useStore();
+    const { theme } = useTheme();
+
+    useEffect(() => {
+        // 1. Run initialization check (detect if app was killed while locked)
+        initialize();
+
+        // 2. Prevent scroll on body to stop rubber-banding
+        document.body.style.overflow = 'hidden';
+
+        // 3. Initialize theme
+        document.documentElement.setAttribute('data-theme', theme);
+
+        // 4. Initialize comprehensive integrity monitoring
+        const cleanup = initializeIntegrityMonitoring(
+            () => useStore.getState().mode,
+            enterEmergency,
+            () => {
+                console.warn('[App] Suspicious activity detected');
+                // Could add additional warning UI here
+            }
+        );
+
+        return () => {
+            cleanup();
+            document.body.style.overflow = '';
+        };
+    }, [enterEmergency, initialize, theme]);
+
+    return null;
+}
+
+const App: React.FC = () => {
+  return (
+    <>
+      <GlobalEvents />
+      <UpdateBanner />
+      <UpdatedNotification />
+      <FocusGuard />
+    </>
+  );
+};
+
+export default App;
