@@ -8,6 +8,12 @@ interface DeviceMotionState {
     pickupCount: number;
     requestPermission: () => Promise<boolean>;
     resetCount: () => void;
+    debug: {
+        acc: number;
+        beta: number;
+        flat: boolean;
+        upright: boolean;
+    };
 }
 
 interface PickupCallback {
@@ -38,6 +44,9 @@ export function useDeviceMotion(
     const lastFlatTime = useRef<number>(0);
     const wasFlat = useRef<boolean>(false);
     const orientationBeta = useRef<number>(0);
+
+    // Debug state
+    const [debugValues, setDebugValues] = useState({ acc: 0, beta: 0, flat: false, upright: false });
 
     // Check if API is supported
     useEffect(() => {
@@ -99,6 +108,11 @@ export function useDeviceMotion(
                 lastFlatTime.current = Date.now();
             }
             wasFlat.current = isFlat;
+
+            // limiting updates for performance
+            if (Math.random() > 0.9) {
+                setDebugValues(d => ({ ...d, beta, flat: isFlat }));
+            }
         };
 
         window.addEventListener('deviceorientation', handleOrientation);
@@ -158,6 +172,15 @@ export function useDeviceMotion(
                     onPickup(newCount);
                 }
             }
+
+            // Update debug values (throttled)
+            if (Math.random() > 0.8) {
+                setDebugValues(d => ({
+                    ...d,
+                    acc: totalAcceleration,
+                    upright: isNowUpright
+                }));
+            }
         };
 
         window.addEventListener('devicemotion', handleMotion);
@@ -171,5 +194,6 @@ export function useDeviceMotion(
         pickupCount,
         requestPermission,
         resetCount,
+        debug: debugValues,
     };
 }

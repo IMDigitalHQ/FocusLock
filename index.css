@@ -205,3 +205,23 @@ body {
 :root[data-theme='light'] {
   color-scheme: light;
 }
+/* Settings Modal Responsive Styles */
+@media (max-width: 640px) {
+  /* Improve scrolling on mobile for modal content */
+  ::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-primary);
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+  }
+}

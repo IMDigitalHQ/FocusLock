@@ -291,6 +291,18 @@ const LockScreen: React.FC = () => {
         onDismiss={() => setShowPickupReminder(false)}
       />
 
+      {/* DEBUG: Sensor Values - REMOVE AFTER FIXING */}
+      {pickupDetectionEnabled && (
+        <div className="absolute top-20 left-4 z-50 bg-black/80 text-green-400 text-[10px] font-mono p-2 rounded pointer-events-none">
+          <div>Sup: {deviceMotion.isSupported ? 'Y' : 'N'} | Perm: {deviceMotion.hasPermission === null ? '?' : deviceMotion.hasPermission ? 'Y' : 'N'}</div>
+          <div>Acc: {deviceMotion.debug?.acc?.toFixed(1) || 0} (Th: 11)</div>
+          <div>Beta: {deviceMotion.debug?.beta?.toFixed(0) || 0}°</div>
+          <div>Flat: {deviceMotion.debug?.flat ? 'YES' : 'NO'}</div>
+          <div>Upright: {deviceMotion.debug?.upright ? 'YES' : 'NO'}</div>
+          <div>Count: {deviceMotion.pickupCount}</div>
+        </div>
+      )}
+
       {/* Thought Dump Input */}
       <ThoughtDumpInput
         isOpen={showThoughtInput}
