@@ -94,6 +94,7 @@ export interface AppState {
   enterEmergency: () => void;
   cancelEmergency: () => void;
   confirmEmergencyExit: (reason: string) => void;
+  breachSession: () => void;
   checkUnlockStatus: () => void;
   reduceUnlockTime: (ms: number) => void;
   exitToDashboard: () => void;

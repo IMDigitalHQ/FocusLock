@@ -3,9 +3,9 @@
  * Handles app versioning and update detection
  */
 
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.0.2';
 export const DB_VERSION = 2;
-export const CACHE_VERSION = 'v2.0.0';
+export const CACHE_VERSION = 'v2.0.2';
 
 export interface VersionInfo {
   version: string;

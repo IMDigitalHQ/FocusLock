@@ -4,7 +4,7 @@
  * Version-aware cache invalidation for seamless updates
  */
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.2';
 const CACHE_VERSION = `v${APP_VERSION}`;
 const CACHE_NAME = `focus-lock-${CACHE_VERSION}`;
 

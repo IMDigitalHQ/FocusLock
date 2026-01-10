@@ -380,7 +380,7 @@ export const useStore = create<AppState>()(
           const now = Date.now();
           const state = get();
           const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
-          let updatedSessions = state.sessions;
+          let updatedSessions = [...state.sessions];
 
           // Mark current session as breached
           if (currentSession) {
@@ -391,7 +391,6 @@ export const useStore = create<AppState>()(
                   endTime: now,
                   durationSeconds: Math.floor((now - s.startTime) / 1000),
                   wasSuccessful: false,
-                  breachReason: 'User switched away from app',
                 }
                 : s
             );
@@ -404,7 +403,6 @@ export const useStore = create<AppState>()(
 
           // Set state to BREACHED
           set({
-            sessions: updatedSessions,
             mode: AppMode.BREACHED,
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: 0,
@@ -412,20 +410,20 @@ export const useStore = create<AppState>()(
             lastBreachTime: now,
           });
 
-          // Device Feedback - Breach Detected
-          triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
-          get().notifyIfEnabled(
-            NOTIFICATIONS.BREACH_DETECTED()
-          ).catch(console.error);
-
+          // Save updated sessions to database
           db.saveAppState({
-            sessions: updatedSessions,
             mode: AppMode.BREACHED,
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: 0,
             cooldownEndTime,
             lastBreachTime: now,
           }).catch(console.error);
+
+          // Device Feedback - Breach Detected
+          triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
+          get().notifyIfEnabled(
+            NOTIFICATIONS.BREACH_DETECTED()
+          ).catch(console.error);
         }
       },
 
