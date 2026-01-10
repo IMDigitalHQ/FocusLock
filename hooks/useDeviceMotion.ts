@@ -62,6 +62,38 @@ export function useDeviceMotion(
         }
     }, []);
 
+    // When enabled, try to detect if permission was already granted
+    // This handles the case where permission was granted in Settings but hook was mounted after
+    useEffect(() => {
+        if (!isEnabled || !isSupported) return;
+
+        // For iOS, we need to test by adding a listener
+        // If permission wasn't granted, the events won't fire
+        if (typeof (window.DeviceMotionEvent as any).requestPermission === 'function') {
+            // iOS - test if events fire
+            let eventFired = false;
+            const testHandler = () => {
+                eventFired = true;
+                setHasPermission(true);
+            };
+
+            window.addEventListener('devicemotion', testHandler, { once: true });
+
+            // If no event fires within 500ms, assume permission not granted yet
+            const timeout = setTimeout(() => {
+                if (!eventFired) {
+                    window.removeEventListener('devicemotion', testHandler);
+                    // Permission might be null (not requested) or denied
+                }
+            }, 500);
+
+            return () => {
+                clearTimeout(timeout);
+                window.removeEventListener('devicemotion', testHandler);
+            };
+        }
+    }, [isEnabled, isSupported]);
+
     // Request permission (iOS 13+)
     const requestPermission = useCallback(async (): Promise<boolean> => {
         if (!isSupported) return false;
