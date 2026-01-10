@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell } from 'lucide-react';
+import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
@@ -193,11 +193,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                   >
                     {t.settings.theme}
                   </h3>
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {/* Light Mode Button */}
                     <button
                       onClick={() => setTheme('light')}
-                      className="flex-1 flex items-center justify-center gap-2 p-3 rounded-lg border transition-all"
+                      className="flex items-center justify-center gap-2 p-3 rounded-lg border transition-all"
                       style={{
                         backgroundColor:
                           theme === 'light' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
@@ -214,7 +214,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     {/* Dark Mode Button */}
                     <button
                       onClick={() => setTheme('dark')}
-                      className="flex-1 flex items-center justify-center gap-2 p-3 rounded-lg border transition-all"
+                      className="flex items-center justify-center gap-2 p-3 rounded-lg border transition-all"
                       style={{
                         backgroundColor:
                           theme === 'dark' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
@@ -226,6 +226,23 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     >
                       <Moon size={18} />
                       <span className="text-sm font-medium">{t.settings.darkMode}</span>
+                    </button>
+
+                    {/* System Mode Button */}
+                    <button
+                      onClick={() => setTheme('system')}
+                      className="flex items-center justify-center gap-2 p-3 rounded-lg border transition-all"
+                      style={{
+                        backgroundColor:
+                          theme === 'system' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
+                        borderColor:
+                          theme === 'system' ? 'var(--accent)' : 'var(--border-secondary)',
+                        color: 'var(--text-primary)',
+                      }}
+                      aria-label="System mode"
+                    >
+                      <MonitorSmartphone size={18} />
+                      <span className="text-sm font-medium">{t.settings?.systemMode || 'Systeem'}</span>
                     </button>
                   </div>
                 </div>

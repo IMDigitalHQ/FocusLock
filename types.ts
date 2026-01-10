@@ -36,10 +36,11 @@ export interface FocusSession {
   integrityLevelAtStart?: number; // Record integrity level at session start
 }
 
-export type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'system';
 
 export interface ThemeState {
   theme: Theme;
+  resolvedTheme: 'light' | 'dark';
   setTheme: (theme: Theme) => void;
 }
 

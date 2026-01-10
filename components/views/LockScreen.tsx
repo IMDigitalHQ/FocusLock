@@ -280,6 +280,9 @@ const LockScreen: React.FC = () => {
   const passedThreshold = elapsedMs >= THRESHOLD_MS;
   const passedTaskDuration = elapsedMs >= taskDurationMs;
 
+  // Check if all subtasks are completed
+  const allSubtasksCompleted = !hasSubtasks || subtasks.every(st => st.completedAt);
+
   return (
     <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950">
       {/* Phone Pickup Reminder */}
@@ -521,6 +524,7 @@ const LockScreen: React.FC = () => {
         <HoldButton
           label={passedTaskDuration ? t.lockScreen.completeTask : t.lockScreen.finishEarly}
           onComplete={() => completeTask(activeTask.id)}
+          disabled={!allSubtasksCompleted}
           className={passedTaskDuration ? "shadow-2xl shadow-zinc-900 border-zinc-700" : "opacity-80"}
         />
 

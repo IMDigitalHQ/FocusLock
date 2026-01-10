@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap, AlertCircle, Frown } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { InsightCard } from '../ui/InsightCard';
 import type { FocusInsight } from '../../types';
@@ -121,6 +121,14 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       ? Math.floor(totalFocusMinutes / completedSessions.length)
       : 0;
 
+    // "Bad" stats
+    const emergencyExits = sessions.filter(s => s.wasEmergencyExit).length;
+    const interruptedSessions = sessions.filter(s => s.wasSuccessful === false).length;
+    const successfulSessions = sessions.filter(s => s.wasSuccessful === true).length;
+    const failureRate = completedSessions.length > 0
+      ? Math.round((interruptedSessions / completedSessions.length) * 100)
+      : 0;
+
     return {
       totalTasksCompleted,
       totalFocusMinutes,
@@ -131,13 +139,18 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       streak,
       last7Days,
       avgSessionMinutes,
+      // Bad stats
+      emergencyExits,
+      interruptedSessions,
+      successfulSessions,
+      failureRate,
     };
   }, [tasks, sessions]);
 
   const maxMinutes = Math.max(...stats.last7Days.map(d => d.totalMinutes), 1);
 
   return (
-    <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full overflow-y-auto">
+    <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full overflow-y-auto bg-zinc-950">
       {/* Header */}
       <header className="flex items-center justify-between mb-8 pt-4">
         <div className="flex items-center gap-3">
@@ -149,7 +162,7 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </button>
           <div>
             <h1 className="text-2xl font-light tracking-tight text-white">Insights</h1>
-            <p className="text-zinc-600 text-xs">Performance metrics</p>
+            <p className="text-zinc-600 text-xs">Your focus stats</p>
           </div>
         </div>
       </header>
@@ -171,110 +184,145 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </div>
       )}
 
-      {/* Key Stats Grid */}
-      <div className="grid grid-cols-2 gap-3 mb-8">
-        <StatCard
-          icon={<TrendingUp size={16} />}
-          label="Streak"
-          value={`${stats.streak}d`}
-          color="text-zinc-100"
-        />
-        <StatCard
-          icon={<Clock size={16} />}
-          label="Total Time"
-          value={`${Math.floor(stats.totalFocusMinutes / 60)}h ${stats.totalFocusMinutes % 60}m`}
-          color="text-zinc-100"
-        />
-        <StatCard
-          icon={<Target size={16} />}
-          label="Tasks Done"
-          value={stats.totalTasksCompleted.toString()}
-          color="text-zinc-100"
-        />
-        <StatCard
-          icon={<Zap size={16} />}
-          label="Avg Session"
-          value={`${stats.avgSessionMinutes}m`}
-          color="text-zinc-100"
-        />
-      </div>
-
-      {/* Today & This Week */}
-      <div className="space-y-4 mb-8">
-        <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-4">
-            <Calendar size={12} />
-            Today
-          </div>
-          <div className="flex justify-between items-end">
-            <div>
-              <div className="text-3xl font-light text-zinc-100 font-mono tabular-nums">
-                {stats.todayMinutes}
-              </div>
-              <div className="text-xs text-zinc-600 mt-1">minutes focused</div>
-            </div>
-            <div className="text-right">
-              <div className="text-lg font-medium text-zinc-300 font-mono">
-                {stats.todayTasks}
-              </div>
-              <div className="text-xs text-zinc-600">tasks</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-4">
-            <Calendar size={12} />
-            This Week
-          </div>
-          <div className="text-3xl font-light text-zinc-100 font-mono tabular-nums">
-            {stats.weekMinutes}
-          </div>
-          <div className="text-xs text-zinc-600 mt-1">minutes focused</div>
-        </div>
-      </div>
-
-      {/* 7-Day Chart */}
-      <div className="mb-8">
-        <h3 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">
-          Last 7 Days
-        </h3>
-        <div className="flex items-end justify-between gap-2 h-32">
-          {stats.last7Days.map((day, idx) => {
-            const heightPercent = maxMinutes > 0 ? (day.totalMinutes / maxMinutes) * 100 : 0;
-            return (
-              <motion.div
-                key={idx}
-                className="flex-1 flex flex-col items-center gap-2"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-              >
-                <div className="w-full relative" style={{ height: '100px' }}>
-                  <div
-                    className="absolute bottom-0 w-full bg-zinc-700 rounded-t-lg hover:bg-zinc-600 transition-colors"
-                    style={{ height: `${heightPercent}%`, minHeight: day.totalMinutes > 0 ? '4px' : '0' }}
-                    title={`${day.totalMinutes} minutes`}
-                  />
-                </div>
-                <div className="text-[10px] text-zinc-600 font-mono">{day.date}</div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Empty State */}
-      {stats.totalSessions === 0 && (
+      {stats.totalSessions === 0 ? (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="flex-1 flex flex-col items-center justify-center text-center py-12 border border-dashed border-zinc-800 rounded-2xl"
+          className="flex-1 flex flex-col items-center justify-center text-center py-12"
         >
-          <TrendingUp size={32} className="text-zinc-800 mb-3" strokeWidth={1.5} />
-          <p className="text-zinc-600 text-sm">No sessions completed yet.</p>
-          <p className="text-zinc-700 text-xs mt-2">Complete your first focus session to see stats.</p>
+          <TrendingUp size={40} className="text-zinc-800 mb-4" strokeWidth={1.5} />
+          <p className="text-zinc-600 text-sm mb-2">No sessions yet</p>
+          <p className="text-zinc-700 text-xs">Complete your first focus session to see stats.</p>
         </motion.div>
+      ) : (
+        <>
+          {/* Good Stats Section */}
+          <div className="mb-8">
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Performance</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard
+                icon={<TrendingUp size={16} />}
+                label="Streak"
+                value={`${stats.streak}d`}
+              />
+              <StatCard
+                icon={<Clock size={16} />}
+                label="Total Time"
+                value={`${Math.floor(stats.totalFocusMinutes / 60)}h`}
+              />
+              <StatCard
+                icon={<Target size={16} />}
+                label="Tasks Done"
+                value={stats.totalTasksCompleted.toString()}
+              />
+              <StatCard
+                icon={<Zap size={16} />}
+                label="Avg Session"
+                value={`${stats.avgSessionMinutes}m`}
+              />
+            </div>
+          </div>
+
+          {/* Today & This Week Section */}
+          <div className="mb-8">
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">This Period</h2>
+            <div className="space-y-3">
+              <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-3">
+                  <Calendar size={12} />
+                  Today
+                </div>
+                <div className="flex justify-between items-end">
+                  <div>
+                    <div className="text-4xl font-light text-zinc-100 font-mono tabular-nums">
+                      {stats.todayMinutes}
+                    </div>
+                    <div className="text-xs text-zinc-600 mt-1">min</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-light text-zinc-200 font-mono">
+                      {stats.todayTasks}
+                    </div>
+                    <div className="text-xs text-zinc-600">tasks</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-3">
+                  <Calendar size={12} />
+                  This Week
+                </div>
+                <div className="text-4xl font-light text-zinc-100 font-mono tabular-nums">
+                  {stats.weekMinutes}
+                </div>
+                <div className="text-xs text-zinc-600 mt-1">minutes focused</div>
+              </div>
+            </div>
+          </div>
+
+          {/* 7-Day Chart */}
+          <div className="mb-8">
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">
+              Last 7 Days
+            </h2>
+            <div className="bg-zinc-900/30 border border-zinc-800/50 rounded-2xl p-6">
+              <div className="flex items-end justify-between gap-2 h-40">
+                {stats.last7Days.map((day, idx) => {
+                  const heightPercent = maxMinutes > 0 ? (day.totalMinutes / maxMinutes) * 100 : 0;
+                  return (
+                    <motion.div
+                      key={idx}
+                      className="flex-1 flex flex-col items-center gap-2"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.05 }}
+                    >
+                      <div className="w-full relative" style={{ height: '100px' }}>
+                        <div
+                          className="absolute bottom-0 w-full bg-zinc-600 rounded-t-lg hover:bg-zinc-500 transition-colors cursor-pointer"
+                          style={{ height: `${heightPercent}%`, minHeight: day.totalMinutes > 0 ? '4px' : '0' }}
+                          title={`${day.totalMinutes} minutes`}
+                        />
+                      </div>
+                      <div className="text-[10px] text-zinc-600 font-mono w-full text-center truncate">{day.date}</div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Bad Stats Section */}
+          <div>
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Areas to Improve</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard
+                icon={<AlertCircle size={16} />}
+                label="Emergency Exits"
+                value={stats.emergencyExits.toString()}
+              />
+              <StatCard
+                icon={<Frown size={16} />}
+                label="Interrupted"
+                value={stats.interruptedSessions.toString()}
+              />
+              <StatCard
+                icon={<TrendingUp size={16} className="rotate-180" />}
+                label="Failure Rate"
+                value={`${stats.failureRate}%`}
+              />
+              <StatCard
+                icon={<Zap size={16} />}
+                label="Success Rate"
+                value={`${100 - stats.failureRate}%`}
+              />
+            </div>
+          </div>
+
+          <div className="h-4" />
+        </>
       )}
     </div>
   );
@@ -284,21 +332,18 @@ const StatCard: React.FC<{
   icon: React.ReactNode;
   label: string;
   value: string;
-  color: string;
-}> = ({ icon, label, value, color }) => {
+}> = ({ icon, label, value }) => {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="bg-zinc-900/50 border border-zinc-800/50 rounded-2xl p-4"
+      className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-4 hover:border-zinc-700/50 transition-colors"
     >
-      <div className="flex items-center gap-2 text-zinc-600 mb-3">
-        {icon}
-        <span className="text-[10px] uppercase tracking-widest font-mono">{label}</span>
+      <div className="flex items-center gap-2 mb-3">
+        <div className="text-zinc-500">{icon}</div>
+        <span className="text-zinc-500 text-[10px] uppercase tracking-widest font-mono">{label}</span>
       </div>
-      <div className={`text-2xl font-light font-mono tabular-nums ${color}`}>
-        {value}
-      </div>
+      <div className="text-3xl font-light font-mono tabular-nums text-zinc-100">{value}</div>
     </motion.div>
   );
 };

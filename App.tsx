@@ -11,7 +11,7 @@ import { UpdatedNotification } from './components/ui/UpdatedNotification';
  */
 const GlobalEvents: React.FC = () => {
     const { breachSession, initialize } = useStore();
-    const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
 
     useEffect(() => {
         // 1. Run initialization check (detect if app was killed while locked)
@@ -21,7 +21,7 @@ const GlobalEvents: React.FC = () => {
         document.body.style.overflow = 'hidden';
 
         // 3. Initialize theme
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', resolvedTheme);
 
         // 4. Initialize comprehensive integrity monitoring
         const cleanup = initializeIntegrityMonitoring(
@@ -37,7 +37,7 @@ const GlobalEvents: React.FC = () => {
             cleanup();
             document.body.style.overflow = '';
         };
-    }, [breachSession, initialize, theme]);
+    }, [breachSession, initialize, resolvedTheme]);
 
     return null;
 }
