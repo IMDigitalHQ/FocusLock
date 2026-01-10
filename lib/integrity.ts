@@ -15,7 +15,7 @@ export interface IntegrityCheck {
 }
 
 /**
- * Monitor for tab visibility changes
+ * Monitor for tab visibility changes (tab hidden, app backgrounded)
  */
 export function monitorVisibility(
   onBreach: () => void,
@@ -30,9 +30,9 @@ export function monitorVisibility(
       return;
     }
 
-    // Only trigger breach if in LOCKED mode and tab is hidden
+    // Trigger breach if in LOCKED mode and tab/app is hidden
     if (document.hidden && currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Tab visibility lost');
+      console.warn('[Integrity] Focus breach: Tab/app hidden or backgrounded');
       onBreach();
     }
   };
@@ -45,7 +45,7 @@ export function monitorVisibility(
 }
 
 /**
- * Monitor for window blur events
+ * Monitor for window blur events (user switches to another tab/app)
  */
 export function monitorFocus(
   onBreach: () => void,
@@ -54,8 +54,14 @@ export function monitorFocus(
   const handleBlur = () => {
     const currentMode = getCurrentMode();
 
+    // Skip breach detection if PiP window is open (legitimate focus loss)
+    if (getIsPiPActive()) {
+      console.log('[Integrity] Blur event ignored - PiP window active');
+      return;
+    }
+
     if (currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Window blur detected');
+      console.warn('[Integrity] Focus breach: Window blur detected - user switched to another app/tab');
       onBreach();
     }
   };
@@ -64,6 +70,35 @@ export function monitorFocus(
 
   return () => {
     window.removeEventListener('blur', handleBlur);
+  };
+}
+
+/**
+ * Monitor for page hide events (mobile app backgrounded, tab closed)
+ */
+export function monitorPageHide(
+  onBreach: () => void,
+  getCurrentMode: () => AppMode
+): () => void {
+  const handlePageHide = () => {
+    const currentMode = getCurrentMode();
+
+    // Skip breach detection if PiP window is open
+    if (getIsPiPActive()) {
+      console.log('[Integrity] Page hide ignored - PiP window active');
+      return;
+    }
+
+    if (currentMode === AppMode.LOCKED) {
+      console.warn('[Integrity] Focus breach: Page hidden - app backgrounded or tab closed');
+      onBreach();
+    }
+  };
+
+  window.addEventListener('pagehide', handlePageHide);
+
+  return () => {
+    window.removeEventListener('pagehide', handlePageHide);
   };
 }
 
@@ -254,13 +289,12 @@ export function initializeIntegrityMonitoring(
 
   // Add all monitors
   cleanupFunctions.push(monitorVisibility(onBreach, getCurrentMode));
+  cleanupFunctions.push(monitorFocus(onBreach, getCurrentMode));
+  cleanupFunctions.push(monitorPageHide(onBreach, getCurrentMode));
   cleanupFunctions.push(monitorFullscreen(onBreach, getCurrentMode));
   cleanupFunctions.push(preventUnload(getCurrentMode));
   cleanupFunctions.push(monitorKeyboard(onSuspiciousActivity, getCurrentMode));
   cleanupFunctions.push(preventContextMenu());
-
-  // Optional: Monitor focus (can be annoying for legitimate use)
-  // cleanupFunctions.push(monitorFocus(onBreach, getCurrentMode));
 
   // Return cleanup function
   return () => {

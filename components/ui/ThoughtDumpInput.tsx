@@ -69,11 +69,11 @@ export const ThoughtDumpInput: React.FC<ThoughtDumpInputProps> = ({ isOpen, onCl
 
                     {/* Input Container */}
                     <motion.div
-                        initial={{ opacity: 0, y: -20, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -20, scale: 0.95 }}
+                        initial={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
+                        animate={{ opacity: 1, x: '-50%', y: '-50%', scale: 1 }}
+                        exit={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
                         transition={{ duration: 0.2, ease: 'easeOut' }}
-                        className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-sm z-50"
+                        className="fixed top-1/2 left-1/2 w-[90%] max-w-sm z-50"
                     >
                         <div className="bg-zinc-900/95 border border-zinc-700 rounded-2xl p-4 shadow-2xl">
                             <AnimatePresence mode="wait">

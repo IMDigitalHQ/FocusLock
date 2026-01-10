@@ -375,6 +375,60 @@ export const useStore = create<AppState>()(
         }
       },
 
+      breachSession: () => {
+        if (get().mode === AppMode.LOCKED) {
+          const now = Date.now();
+          const state = get();
+          const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
+          let updatedSessions = state.sessions;
+
+          // Mark current session as breached
+          if (currentSession) {
+            updatedSessions = state.sessions.map(s =>
+              s.id === state.currentSessionId
+                ? {
+                  ...s,
+                  endTime: now,
+                  durationSeconds: Math.floor((now - s.startTime) / 1000),
+                  wasSuccessful: false,
+                  breachReason: 'User switched away from app',
+                }
+                : s
+            );
+          }
+
+          // Increase integrity level due to breach
+          const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+          const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
+          const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+
+          // Set state to BREACHED
+          set({
+            sessions: updatedSessions,
+            mode: AppMode.BREACHED,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: 0,
+            cooldownEndTime,
+            lastBreachTime: now,
+          });
+
+          // Device Feedback - Breach Detected
+          triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
+          get().notifyIfEnabled(
+            NOTIFICATIONS.BREACH_DETECTED()
+          ).catch(console.error);
+
+          db.saveAppState({
+            sessions: updatedSessions,
+            mode: AppMode.BREACHED,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: 0,
+            cooldownEndTime,
+            lastBreachTime: now,
+          }).catch(console.error);
+        }
+      },
+
       confirmEmergencyExit: (reason) => {
         const now = Date.now();
         const state = get();

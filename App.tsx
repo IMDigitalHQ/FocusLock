@@ -10,7 +10,7 @@ import { UpdatedNotification } from './components/ui/UpdatedNotification';
  * Global event handlers and integrity monitoring
  */
 const GlobalEvents: React.FC = () => {
-    const { enterEmergency, initialize } = useStore();
+    const { breachSession, initialize } = useStore();
     const { theme } = useTheme();
 
     useEffect(() => {
@@ -26,7 +26,7 @@ const GlobalEvents: React.FC = () => {
         // 4. Initialize comprehensive integrity monitoring
         const cleanup = initializeIntegrityMonitoring(
             () => useStore.getState().mode,
-            enterEmergency,
+            breachSession,
             () => {
                 console.warn('[App] Suspicious activity detected');
                 // Could add additional warning UI here
@@ -37,7 +37,7 @@ const GlobalEvents: React.FC = () => {
             cleanup();
             document.body.style.overflow = '';
         };
-    }, [enterEmergency, initialize, theme]);
+    }, [breachSession, initialize, theme]);
 
     return null;
 }
