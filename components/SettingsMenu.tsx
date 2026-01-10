@@ -1,37 +1,87 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings, X, Moon, Sun, Globe, Smartphone } from 'lucide-react';
+import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
+import { useDeviceMotion } from '../hooks/useDeviceMotion';
 import { Locale } from '../types';
 
-export const SettingsMenu: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
+interface SettingsMenuProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+}
+
+export const SettingsMenu: React.FC<SettingsMenuProps> = ({
+  isOpen: externalIsOpen,
+  onClose: externalOnClose
+}) => {
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useLocale();
-  const { wakeLockEnabled, setWakeLockEnabled } = useStore();
+
+  // Use external control if provided, otherwise use internal state
+  const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
+  const setIsOpen = externalOnClose !== undefined
+    ? (value: boolean) => !value && externalOnClose()
+    : setInternalIsOpen;
+  const {
+    wakeLockEnabled,
+    setWakeLockEnabled,
+    musicEnabled,
+    setMusicEnabled,
+    pickupDetectionEnabled,
+    setPickupDetectionEnabled,
+  } = useStore();
+
+  // Device motion for permission checking
+  const deviceMotion = useDeviceMotion(false);
+  const [permissionRequested, setPermissionRequested] = useState(false);
+
+  // Handle enabling pickup detection (with permission request for iOS)
+  const handlePickupToggle = async () => {
+    if (pickupDetectionEnabled) {
+      // Just disable
+      setPickupDetectionEnabled(false);
+      return;
+    }
+
+    // Need to enable - check if permission is needed
+    if (deviceMotion.hasPermission === null && !permissionRequested) {
+      // iOS - need to request permission
+      setPermissionRequested(true);
+      const granted = await deviceMotion.requestPermission();
+      if (granted) {
+        setPickupDetectionEnabled(true);
+      }
+    } else if (deviceMotion.hasPermission === true || deviceMotion.hasPermission === null) {
+      // Android or permission already granted
+      setPickupDetectionEnabled(true);
+    }
+  };
 
   return (
     <>
-      {/* Settings Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed top-4 right-4 p-2 rounded-lg transition-colors z-40"
-        style={{
-          backgroundColor: 'var(--bg-secondary)',
-          color: 'var(--text-primary)',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
-        }}
-        aria-label="Open settings"
-      >
-        <Settings size={20} />
-      </button>
+      {/* Settings Button - only show if not externally controlled */}
+      {externalIsOpen === undefined && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="fixed top-4 right-4 p-2 rounded-lg transition-colors z-[100]"
+          style={{
+            backgroundColor: 'var(--bg-secondary)',
+            color: 'var(--text-primary)',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+          }}
+          aria-label="Open settings"
+        >
+          <Settings size={20} />
+        </button>
+      )}
 
       {/* Settings Modal */}
       <AnimatePresence>
@@ -43,7 +93,7 @@ export const SettingsMenu: React.FC = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-50"
+              className="fixed inset-0 z-[110]"
               style={{
                 backgroundColor: 'rgba(0, 0, 0, 0.5)',
                 backdropFilter: 'blur(4px)',
@@ -52,14 +102,16 @@ export const SettingsMenu: React.FC = () => {
 
             {/* Modal */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }}
+              animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
+              exit={{ opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }}
               transition={{ duration: 0.2 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-md rounded-xl shadow-2xl z-50 overflow-hidden"
+              className="fixed w-[90%] max-w-md rounded-xl shadow-2xl z-[120] overflow-hidden"
               style={{
                 backgroundColor: 'var(--bg-primary)',
                 border: '1px solid var(--border-primary)',
+                top: '50%',
+                left: '50%',
               }}
             >
               {/* Header */}
@@ -224,6 +276,95 @@ export const SettingsMenu: React.FC = () => {
                     </div>
                   </button>
                 </div>
+
+                {/* Background Music Section */}
+                <div>
+                  <h3
+                    className="text-sm font-medium mb-3"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {t?.music?.title || 'Background Music'}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setMusicEnabled(!musicEnabled)}
+                    className="w-full flex items-center justify-between p-3 rounded-lg border transition-all"
+                    style={{
+                      backgroundColor: 'var(--bg-secondary)',
+                      borderColor: musicEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                      color: 'var(--text-primary)',
+                    }}
+                    aria-label="Toggle background music"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Music size={18} />
+                      <div className="text-left">
+                        <div className="text-sm font-medium">Enable focus music</div>
+                      </div>
+                    </div>
+                    <div
+                      className="relative w-12 h-6 rounded-full transition-colors"
+                      style={{
+                        backgroundColor: musicEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                      }}
+                    >
+                      <motion.div
+                        className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
+                        animate={{ left: musicEnabled ? 26 : 2 }}
+                        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                      />
+                    </div>
+                  </button>
+                </div>
+
+                {/* Phone Pickup Detection Section */}
+                {deviceMotion.isSupported && (
+                  <div>
+                    <h3
+                      className="text-sm font-medium mb-3"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {t?.pickupDetection?.title || 'Phone Pickup Detection'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handlePickupToggle}
+                      className="w-full flex items-center justify-between p-3 rounded-lg border transition-all"
+                      style={{
+                        backgroundColor: 'var(--bg-secondary)',
+                        borderColor: pickupDetectionEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        color: 'var(--text-primary)',
+                      }}
+                      aria-label="Toggle phone pickup detection"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Vibrate size={18} />
+                        <div className="text-left">
+                          <div className="text-sm font-medium">
+                            {t?.pickupDetection?.actionLabel || 'Enable pickup detection'}
+                          </div>
+                          {deviceMotion.permissionDenied && (
+                            <div className="text-xs text-red-400 mt-1">
+                              {t?.pickupDetection?.permissionDenied || 'Permission denied'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className="relative w-12 h-6 rounded-full transition-colors"
+                        style={{
+                          backgroundColor: pickupDetectionEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        }}
+                      >
+                        <motion.div
+                          className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
+                          animate={{ left: pickupDetectionEnabled ? 26 : 2 }}
+                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                        />
+                      </div>
+                    </button>
+                  </div>
+                )}
               </div>
             </motion.div>
           </>

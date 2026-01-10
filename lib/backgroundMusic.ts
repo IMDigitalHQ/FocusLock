@@ -12,31 +12,90 @@ class BackgroundMusicService {
   private volume: number = 50; // 0-100
 
   /**
-   * Default music tracks (placeholders - should be replaced with actual audio files)
-   * These could be:
-   * - Embedded data URLs
-   * - Local files in /public/audio/
-   * - Or generated tones
+   * Available music tracks for focus sessions
    */
   private readonly tracks: MusicTrack[] = [
     {
-      id: 'ambient-1',
-      name: 'Calm Ambient',
-      url: '/audio/ambient-1.mp3',
-      duration: 300, // 5 minutes
-      isLooping: true,
-    },
-    {
-      id: 'nature-1',
-      name: 'Nature Sounds',
-      url: '/audio/nature-1.mp3',
+      id: 'ambient-cascade',
+      name: 'Ambient Cascade',
+      url: '/audio/ambient-cascade.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'white-noise',
-      name: 'White Noise',
-      url: '/audio/white-noise.mp3',
+      id: 'ambient-minimal-1',
+      name: 'Minimal Ambient 1',
+      url: '/audio/ambient-minimal-1.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'ambient-minimal-2',
+      name: 'Minimal Ambient 2',
+      url: '/audio/ambient-minimal-2.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'ambient-minimal-3',
+      name: 'Minimal Ambient 3',
+      url: '/audio/ambient-minimal-3.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'ambient-oldkey',
+      name: 'Old Key Ambient',
+      url: '/audio/ambient-oldkey.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'ambient-static',
+      name: 'Static Ambient',
+      url: '/audio/ambient-static.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'lofi-lanterns',
+      name: 'Lofi Lanterns',
+      url: '/audio/lofi-lanterns.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'lofi-snow',
+      name: 'Lofi Snow',
+      url: '/audio/lofi-snow.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'nature-forest-rain',
+      name: 'Forest Rain',
+      url: '/audio/nature-forest-rain.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'nature-rain-gentle',
+      name: 'Gentle Rain',
+      url: '/audio/nature-rain-gentle.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'nature-rain-relaxing',
+      name: 'Relaxing Rain',
+      url: '/audio/nature-rain-relaxing.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'nature-water-stream',
+      name: 'Water Stream',
+      url: '/audio/nature-water-stream.mp3',
       duration: 300,
       isLooping: true,
     },
@@ -62,12 +121,14 @@ class BackgroundMusicService {
   async play(trackId: string, volume: number = 50): Promise<void> {
     const track = this.tracks.find((t) => t.id === trackId);
     if (!track) {
-      console.warn(`Track not found: ${trackId}`);
+      console.warn(`Track not found: ${trackId}. Available tracks:`, this.tracks.map(t => t.id));
       return;
     }
 
     // Stop current playback if any
     this.stop();
+
+    console.log(`Playing track: ${track.name} (${track.url}) at volume ${volume}%`);
 
     try {
       this.audio = new Audio(track.url);
@@ -78,13 +139,22 @@ class BackgroundMusicService {
 
       // Handle playback errors gracefully
       this.audio.addEventListener('error', (e) => {
-        console.error('Audio playback error:', e);
+        console.error('Audio playback error for track:', track.name, track.url, e);
+        const target = e.target as HTMLAudioElement;
+        if (target?.error) {
+          console.error('Error code:', target.error.code, 'Message:', target.error.message);
+        }
         this.currentTrack = null;
+      });
+
+      // Log when playback starts successfully
+      this.audio.addEventListener('playing', () => {
+        console.log(`Successfully playing: ${track.name}`);
       });
 
       await this.audio.play();
     } catch (error) {
-      console.error('Failed to play audio:', error);
+      console.error('Failed to play audio:', track.name, error);
       this.currentTrack = null;
     }
   }

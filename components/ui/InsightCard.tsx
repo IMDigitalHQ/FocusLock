@@ -4,6 +4,7 @@
  * No numbers, no scores - just gentle observations
  */
 
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Lightbulb, X } from 'lucide-react';
 import { FocusInsight } from '../../types';
@@ -13,7 +14,7 @@ interface InsightCardProps {
   onDismiss: (insightId: string) => void;
 }
 
-export function InsightCard({ insight, onDismiss }: InsightCardProps) {
+export const InsightCard: React.FC<InsightCardProps> = ({ insight, onDismiss }) => {
   return (
     <motion.div
       initial={{ opacity: 0, y: -10 }}
@@ -48,4 +49,4 @@ export function InsightCard({ insight, onDismiss }: InsightCardProps) {
       </div>
     </motion.div>
   );
-}
+};

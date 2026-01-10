@@ -1,0 +1,13 @@
+# robots.txt for focuslock.nl
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://focuslock.nl/sitemap.xml
+
+# Crawl-delay for respectful crawling
+Crawl-delay: 1
+
+# Block specific bots if needed (currently allowing all)
+# User-agent: BadBot
+# Disallow: /

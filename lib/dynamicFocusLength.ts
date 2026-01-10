@@ -74,27 +74,28 @@ function calculateAverageSuccessfulDuration(sessions: FocusSession[]): number {
 
 /**
  * Generate friendly copy for the suggestion
- * No numbers, just gentle guidance
+ * Includes duration to make the suggestion clear
+ * Returns an object with text parts to allow highlighting the duration
  */
-export function generateSuggestionCopy(durationMinutes: number, locale: 'en' | 'nl' = 'en'): string {
+export function generateSuggestionCopy(durationMinutes: number, locale: 'en' | 'nl' = 'en'): { before: string; duration: string; after: string } {
   const timeOfDay = getTimeOfDay(Date.now());
 
-  const copies: Record<'en' | 'nl', Record<string, string>> = {
+  const copies: Record<'en' | 'nl', Record<string, (duration: number) => { before: string; duration: string; after: string }>> = {
     en: {
-      morning: `This looks like a good time for a focus session.`,
-      afternoon: `Ready for an afternoon focus session?`,
-      evening: `Time to wind down with some focused work.`,
-      night: `A short late-night session might work well.`,
+      morning: (d) => ({ before: 'This looks like a good time for a ', duration: `${d} min`, after: ' focus session.' }),
+      afternoon: (d) => ({ before: 'Ready for a ', duration: `${d} min`, after: ' afternoon focus session?' }),
+      evening: (d) => ({ before: 'Time to wind down with a ', duration: `${d} min`, after: ' focus session.' }),
+      night: (d) => ({ before: 'A ', duration: `${d} min`, after: ' late-night session might work well.' }),
     },
     nl: {
-      morning: `Dit lijkt een goed moment voor een focussessie.`,
-      afternoon: `Klaar voor een focussessie in de middag?`,
-      evening: `Tijd om af te sluiten met gericht werk.`,
-      night: `Een korte late sessie kan goed werken.`,
+      morning: (d) => ({ before: 'Dit lijkt een goed moment voor een focussessie van ', duration: `${d} min`, after: '.' }),
+      afternoon: (d) => ({ before: 'Klaar voor een focussessie van ', duration: `${d} min`, after: ' in de middag?' }),
+      evening: (d) => ({ before: 'Tijd om af te sluiten met een focussessie van ', duration: `${d} min`, after: '.' }),
+      night: (d) => ({ before: 'Een late sessie van ', duration: `${d} min`, after: ' kan goed werken.' }),
     },
   };
 
-  return copies[locale][timeOfDay];
+  return copies[locale][timeOfDay](durationMinutes);
 }
 
 /**

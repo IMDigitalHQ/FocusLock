@@ -1,11 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useStore } from '../../store';
+import { Task } from '../../types';
 import { HoldButton } from '../ui/HoldButton';
-import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield, Clock, Volume2, VolumeX, Music, PictureInPicture2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useLocale } from '../../hooks/useLocale';
+import { usePictureInPicture } from '../../hooks/usePictureInPicture';
+import { useDeviceMotion } from '../../hooks/useDeviceMotion';
 import { requestFullscreen, exitFullscreen } from '../../lib/deviceIntegration';
 import { getStrictnessConfig } from '../../lib/strictness';
+import { SubtaskList } from '../ui/SubtaskList';
+import { backgroundMusic } from '../../lib/backgroundMusic';
+import { PickupReminder } from '../ui/PickupReminder';
+import { ThoughtDumpInput } from '../ui/ThoughtDumpInput';
 
 const LockScreen: React.FC = () => {
   const {
@@ -15,27 +22,90 @@ const LockScreen: React.FC = () => {
     focusIntegrityLevel,
     completeTask,
     enterEmergency,
-    exitToDashboard
+    exitToDashboard,
+    musicEnabled,
+    musicVolume,
+    activeSubtaskId,
+    completeSubtaskAndShowNext,
+    toggleSubtask,
+    setMusicEnabled,
+    setMusicVolume,
+    pickupDetectionEnabled,
   } = useStore();
   const { t } = useLocale();
 
-  // Find the first incomplete task to focus on
-  const activeTask = tasks.find(t => !t.completedAt);
+  // Find the first incomplete task to focus on (exclude subtasks)
+  const activeTask = tasks.find(t => !t.completedAt && !t.isSubtask);
   const currentSession = sessions.find(s => s.id === currentSessionId);
   const [elapsedMs, setElapsedMs] = useState(0);
 
+  // Music controls
+  const [showMusicControls, setShowMusicControls] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const tracks = backgroundMusic.getTracks();
+
+  // Picture-in-Picture
+  const pip = usePictureInPicture();
+
+  // Phone Pickup Detection
+  const [showPickupReminder, setShowPickupReminder] = useState(false);
+  const handlePickup = useCallback((count: number) => {
+    setShowPickupReminder(true);
+    console.log('[LockScreen] Phone pickup detected, count:', count);
+  }, []);
+  const deviceMotion = useDeviceMotion(pickupDetectionEnabled, handlePickup);
+
+  // Thought Dump
+  const [showThoughtInput, setShowThoughtInput] = useState(false);
+
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
+
+  // Check if the active task has subtasks
+  const hasSubtasks = activeTask?.subtasks && activeTask.subtasks.length > 0;
+
+  // Get all subtasks for the active task
+  const subtasks = hasSubtasks
+    ? activeTask.subtasks.map(id => tasks.find(t => t.id === id)).filter((t): t is Task => t !== undefined)
+    : [];
+
+  // Debug logging
+  useEffect(() => {
+    console.log('[LockScreen] Active Task:', activeTask);
+    console.log('[LockScreen] Has Subtasks:', hasSubtasks);
+    console.log('[LockScreen] Subtasks:', subtasks);
+  }, [activeTask, hasSubtasks, subtasks]);
 
   useEffect(() => {
     if (!currentSession) return;
 
     // Update ticker
-    const update = () => setElapsedMs(Date.now() - currentSession.startTime);
+    const update = () => {
+      const elapsed = Date.now() - currentSession.startTime;
+      setElapsedMs(elapsed);
+
+      // Update PiP window if open
+      if (pip.isOpen && activeTask) {
+        const totalSeconds = Math.floor(elapsed / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        const timeStr = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+        // Convert subtasks to PiP format
+        const pipSubtasks = subtasks.map(st => ({
+          id: st.id,
+          title: st.title,
+          completed: !!st.completedAt
+        }));
+
+        pip.updateContent(timeStr, activeTask.title, false, pipSubtasks.length > 0 ? pipSubtasks : undefined);
+      }
+    };
     update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [currentSession]);
+  }, [currentSession, pip.isOpen, pip.updateContent, activeTask, subtasks]);
 
   // Auto-request fullscreen when LockScreen mounts
   useEffect(() => {
@@ -50,6 +120,63 @@ const LockScreen: React.FC = () => {
     };
   }, []);
 
+  // Background music control
+  useEffect(() => {
+    if (musicEnabled) {
+      const tracks = backgroundMusic.getTracks();
+      if (tracks.length > 0) {
+        const trackToPlay = selectedTrackId || tracks[0].id;
+        backgroundMusic.play(trackToPlay, musicVolume).catch(console.error);
+        setIsPlaying(true);
+        if (!selectedTrackId) setSelectedTrackId(trackToPlay);
+      }
+    }
+
+    // Cleanup: fade out music when session ends
+    return () => {
+      if (musicEnabled) {
+        backgroundMusic.fadeOut(1000).catch(console.error);
+      }
+    };
+  }, [musicEnabled, musicVolume]);
+
+  // Toggle music play/pause
+  const toggleMusic = () => {
+    if (!musicEnabled) {
+      setMusicEnabled(true);
+      return;
+    }
+
+    if (isPlaying) {
+      backgroundMusic.pause();
+      setIsPlaying(false);
+    } else {
+      const trackToPlay = selectedTrackId || tracks[0]?.id;
+      if (trackToPlay) {
+        backgroundMusic.play(trackToPlay, musicVolume).catch(console.error);
+        setIsPlaying(true);
+      }
+    }
+  };
+
+  // Change track
+  const changeTrack = (trackId: string) => {
+    setSelectedTrackId(trackId);
+    if (musicEnabled) {
+      backgroundMusic.play(trackId, musicVolume).catch(console.error);
+      setIsPlaying(true);
+    }
+  };
+
+  // Handle volume change
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newVolume = parseInt(e.target.value, 10);
+    setMusicVolume(newVolume);
+    if (isPlaying) {
+      backgroundMusic.setVolume(newVolume);
+    }
+  };
+
   // If no tasks available, auto-exit to dashboard after showing message briefly
   useEffect(() => {
     if (!activeTask) {
@@ -62,47 +189,47 @@ const LockScreen: React.FC = () => {
 
   if (!activeTask) {
     return (
-        <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative bg-zinc-950 text-zinc-50">
-          {/* Ambient Background */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-800/20 via-zinc-950/80 to-zinc-950 pointer-events-none" />
+      <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative bg-zinc-950 text-zinc-50">
+        {/* Ambient Background */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-800/20 via-zinc-950/80 to-zinc-950 pointer-events-none" />
 
-          {/* Header */}
-          <div className="pt-4 z-10 flex justify-center">
-            <div className="flex items-center gap-2 text-zinc-600 text-xs uppercase tracking-widest font-mono">
-              <span className="w-2 h-2 rounded-full bg-zinc-700" />
-              {t.lockScreen.sessionStatus}
-            </div>
-          </div>
-
-          {/* Center */}
-          <div className="flex-1 flex flex-col justify-center items-center z-10 text-center">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-              className="mb-6 relative"
-            >
-              <div className="absolute inset-0 bg-zinc-800/20 blur-xl rounded-full" />
-              <Layers size={48} className="text-zinc-500 relative z-10" strokeWidth={1} />
-            </motion.div>
-
-            <h2 className="text-3xl font-light text-zinc-100 mb-3 tracking-tight">{t.lockScreen.allTasksComplete}</h2>
-            <p className="text-zinc-500 text-sm max-w-[260px] leading-relaxed font-light">
-              {t.lockScreen.allTasksCompleteMessage}
-            </p>
-          </div>
-
-          {/* Auto-exit message */}
-          <div className="z-10 w-full pb-4 flex justify-center">
-            <motion.div
-              animate={{ opacity: [0.5, 1, 0.5] }}
-              transition={{ duration: 1.5, repeat: Infinity }}
-              className="text-xs text-zinc-700 uppercase tracking-widest font-mono"
-            >
-              {t.lockScreen.redirecting}
-            </motion.div>
+        {/* Header */}
+        <div className="pt-4 z-10 flex justify-center">
+          <div className="flex items-center gap-2 text-zinc-600 text-xs uppercase tracking-widest font-mono">
+            <span className="w-2 h-2 rounded-full bg-zinc-700" />
+            {t.lockScreen.sessionStatus}
           </div>
         </div>
+
+        {/* Center */}
+        <div className="flex-1 flex flex-col justify-center items-center z-10 text-center">
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.5 }}
+            className="mb-6 relative"
+          >
+            <div className="absolute inset-0 bg-zinc-800/20 blur-xl rounded-full" />
+            <Layers size={48} className="text-zinc-500 relative z-10" strokeWidth={1} />
+          </motion.div>
+
+          <h2 className="text-3xl font-light text-zinc-100 mb-3 tracking-tight">{t.lockScreen.allTasksComplete}</h2>
+          <p className="text-zinc-500 text-sm max-w-[260px] leading-relaxed font-light">
+            {t.lockScreen.allTasksCompleteMessage}
+          </p>
+        </div>
+
+        {/* Auto-exit message */}
+        <div className="z-10 w-full pb-4 flex justify-center">
+          <motion.div
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="text-xs text-zinc-700 uppercase tracking-widest font-mono"
+          >
+            {t.lockScreen.redirecting}
+          </motion.div>
+        </div>
+      </div>
     );
   }
 
@@ -133,81 +260,238 @@ const LockScreen: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative bg-zinc-950">
+      {/* Phone Pickup Reminder */}
+      <PickupReminder
+        visible={showPickupReminder}
+        onDismiss={() => setShowPickupReminder(false)}
+      />
+
+      {/* Thought Dump Input */}
+      <ThoughtDumpInput
+        isOpen={showThoughtInput}
+        onClose={() => setShowThoughtInput(false)}
+      />
+
+      {/* Music Controls Panel */}
+      <AnimatePresence>
+        {showMusicControls && (
+          <>
+            {/* Backdrop overlay */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowMusicControls(false)}
+              className="absolute inset-0 z-10"
+            />
+
+            {/* Music panel */}
+            <motion.div
+              initial={{ opacity: 0, y: -20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -20, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="absolute top-20 left-6 w-72 bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4 z-20 shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Music className="w-4 h-4 text-zinc-400" />
+                  <span className="text-sm font-light text-zinc-300">{t?.music?.title || 'Focus Music'}</span>
+                </div>
+                <button
+                  onClick={toggleMusic}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
+                    ? 'bg-zinc-700 hover:bg-zinc-600'
+                    : 'bg-zinc-800 hover:bg-zinc-700'
+                    }`}
+                  aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
+                >
+                  {musicEnabled && isPlaying ? (
+                    <Volume2 className="w-4 h-4 text-zinc-300" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-zinc-500" />
+                  )}
+                </button>
+              </div>
+
+              {/* Track Selection */}
+              {musicEnabled && (
+                <>
+                  <div className="space-y-2 mb-4">
+                    <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.selectTrack || 'Select Track'}</span>
+                    {tracks.map((track) => (
+                      <button
+                        key={track.id}
+                        onClick={() => changeTrack(track.id)}
+                        className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${selectedTrackId === track.id
+                          ? 'bg-zinc-700 text-zinc-200'
+                          : 'bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800'
+                          }`}
+                      >
+                        <div className="text-sm">{track.name}</div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Volume Control */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.volume || 'Volume'}</span>
+                      <span className="text-xs text-zinc-600 font-mono">{musicVolume}%</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <VolumeX className="w-4 h-4 text-zinc-600 flex-shrink-0" />
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={musicVolume}
+                        onChange={handleVolumeChange}
+                        className="flex-1 h-1 bg-zinc-800 rounded-full appearance-none cursor-pointer
+                               [&::-webkit-slider-thumb]:appearance-none
+                               [&::-webkit-slider-thumb]:w-3
+                               [&::-webkit-slider-thumb]:h-3
+                               [&::-webkit-slider-thumb]:rounded-full
+                               [&::-webkit-slider-thumb]:bg-zinc-400
+                               [&::-webkit-slider-thumb]:cursor-pointer
+                               [&::-moz-range-thumb]:w-3
+                               [&::-moz-range-thumb]:h-3
+                               [&::-moz-range-thumb]:rounded-full
+                               [&::-moz-range-thumb]:bg-zinc-400
+                               [&::-moz-range-thumb]:border-0
+                               [&::-moz-range-thumb]:cursor-pointer"
+                      />
+                      <Volume2 className="w-4 h-4 text-zinc-600 flex-shrink-0" />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Enable music prompt */}
+              {!musicEnabled && (
+                <div className="text-center py-4">
+                  <p className="text-xs text-zinc-500 mb-3">{t?.music?.musicOff || 'Music is off'}</p>
+                  <button
+                    onClick={() => setMusicEnabled(true)}
+                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg transition-colors"
+                  >
+                    {t?.music?.enableMusic || 'Enable Music'}
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       {/* Top Status */}
       <div className="flex justify-between items-center pt-4 z-10">
         <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono">
-            {!isShortTask && (
-                <motion.div
-                    animate={{ opacity: [1, 0.5, 1] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                    className={`w-2 h-2 rounded-full shadow-[0_0_10px_rgba(255,255,255,0.3)] ${passedThreshold ? 'bg-zinc-100' : 'bg-zinc-600'}`}
-                />
-            )}
-            {isShortTask ? (
-                <span className="text-zinc-600">{t.lockScreen.quickTask}</span>
-            ) : (
-                passedThreshold ? t.lockScreen.breakTimeEarned : t.lockScreen.focusModeActive
-            )}
+          {!isShortTask && (
+            <motion.div
+              animate={{ opacity: [1, 0.5, 1] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className={`w-2 h-2 rounded-full shadow-[0_0_10px_rgba(255,255,255,0.3)] ${passedThreshold ? 'bg-zinc-100' : 'bg-zinc-600'}`}
+            />
+          )}
+          {isShortTask ? (
+            <span className="text-zinc-600">{t.lockScreen.quickTask}</span>
+          ) : (
+            passedThreshold ? t.lockScreen.breakTimeEarned : t.lockScreen.focusModeActive
+          )}
         </div>
-        <Lock className="w-4 h-4 text-zinc-700" />
+        <div className="flex items-center gap-3">
+          {/* PiP Button */}
+          {pip.isSupported && (
+            <button
+              onClick={() => pip.isOpen ? pip.close() : pip.open(null, toggleSubtask)}
+              className={`transition-colors ${pip.isOpen ? 'text-zinc-400' : 'text-zinc-700 hover:text-zinc-500'}`}
+              aria-label={pip.isOpen ? t?.pip?.closePip : t?.pip?.openPip}
+              title={pip.isOpen ? t?.pip?.closePip : t?.pip?.openPip}
+            >
+              <PictureInPicture2 className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+          )}
+
+          {/* Thought Dump Button */}
+          <button
+            onClick={() => setShowThoughtInput(true)}
+            className="text-zinc-700 hover:text-zinc-500 transition-colors"
+            aria-label={t?.thoughtDump?.capture || 'Capture thought'}
+            title={t?.thoughtDump?.tooltip || 'Quick capture'}
+          >
+            <Zap className="w-4 h-4" strokeWidth={1.5} />
+          </button>
+
+          {/* Music Button */}
+          <button
+            onClick={() => setShowMusicControls(!showMusicControls)}
+            className="text-zinc-700 hover:text-zinc-500 transition-colors"
+            aria-label={t?.music?.musicControls || 'Music controls'}
+          >
+            <Music className="w-4 h-4" strokeWidth={1.5} />
+          </button>
+        </div>
       </div>
 
       {/* Center Content */}
-      <div className="flex-1 flex flex-col justify-center items-center z-10 w-full space-y-12">
+      <div className="flex-1 flex flex-col justify-center items-center z-10 w-full space-y-8">
 
         {/* Digital Clock */}
         <div className="flex flex-col items-center">
-            <div className="text-7xl font-light font-mono text-zinc-100 tracking-tighter tabular-nums">
-                {formatTime(elapsedMs)}
-            </div>
-            <h2 className="text-lg text-zinc-500 font-light mt-4 text-center max-w-[80%]">
-                {activeTask.title}
-            </h2>
+          <div className="text-7xl font-light font-mono text-zinc-100 tracking-tighter tabular-nums">
+            {formatTime(elapsedMs)}
+          </div>
+          <h2 className="text-lg text-zinc-500 font-light mt-4 text-center max-w-[80%]">
+            {activeTask.title}
+          </h2>
         </div>
 
-        {/* Simple Status Indicator */}
-        <div className="flex flex-col items-center gap-3">
+        {/* Subtask List (if task has subtasks) - Always visible when task has subtasks */}
+        {hasSubtasks && activeTask && (
+          <div className="w-full max-w-sm">
+            <SubtaskList
+              parentTask={activeTask}
+              subtasks={subtasks}
+              onToggleSubtask={toggleSubtask}
+            />
+          </div>
+        )}
+
+        {/* Simple Status Indicator - Only show when NO subtasks */}
+        {!hasSubtasks && (
+          <div className="flex flex-col items-center gap-3">
             {!isShortTask ? (
-                // Show status based on threshold
-                passedThreshold ? (
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="flex items-center gap-2 text-zinc-400 text-sm"
-                    >
-                        <Zap size={16} className="text-zinc-100" />
-                        <span>{t.lockScreen.earningBreakTime}</span>
-                    </motion.div>
-                ) : (
-                    <div className="flex items-center gap-2 text-zinc-600 text-sm">
-                        <Clock size={16} />
-                        <span>{strictnessConfig.minFocusMinutes} min voor pauze</span>
-                    </div>
-                )
-            ) : (
-                // Short task indicator
+              // Show status based on threshold
+              passedThreshold ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="flex items-center gap-2 text-zinc-400 text-sm"
+                >
+                  <Zap size={16} className="text-zinc-100" />
+                  <span>{t.lockScreen.earningBreakTime}</span>
+                </motion.div>
+              ) : (
                 <div className="flex items-center gap-2 text-zinc-600 text-sm">
-                    <AlertCircle size={16} />
-                    <span>{strictnessConfig.minFocusMinutes} min nodig voor pauze</span>
+                  <Clock size={16} />
+                  <span>{Math.max(0, Math.ceil((THRESHOLD_MS - elapsedMs) / 60000))} {t?.lockScreen?.minForBreak || 'min for break'}</span>
                 </div>
+              )
+            ) : (
+              // Short task indicator
+              <div className="flex items-center gap-2 text-zinc-600 text-sm">
+                <AlertCircle size={16} />
+                <span>{strictnessConfig.minFocusMinutes} {t?.lockScreen?.minNeededForBreak || 'min needed for break'}</span>
+              </div>
             )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Actions */}
       <div className="z-10 w-full space-y-4">
-        {/* Only show 'Reward Active' text if we are NOT in a short task scenario */}
-        {!isShortTask && passedThreshold && (
-             <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-center gap-2 text-zinc-500 text-xs mb-2"
-             >
-                <Zap size={12} className="text-zinc-100" />
-                <span>{t.lockScreen.earningBreakTime}</span>
-             </motion.div>
-        )}
-
         {/* Adjust button styling based on 'short task' status to lower importance */}
         <HoldButton
           label={passedTaskDuration ? t.lockScreen.completeTask : t.lockScreen.finishEarly}
@@ -223,7 +507,7 @@ const LockScreen: React.FC = () => {
           {t.lockScreen.emergencyExit}
         </button>
       </div>
-    </div>
+    </div >
   );
 };
 

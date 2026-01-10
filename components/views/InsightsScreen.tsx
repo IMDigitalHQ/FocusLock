@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
 import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { InsightCard } from '../ui/InsightCard';
+import type { FocusInsight } from '../../types';
 
 interface DayStats {
   date: string;
@@ -12,7 +14,14 @@ interface DayStats {
 }
 
 const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const { tasks, sessions } = useStore();
+  const { tasks, sessions, getActiveInsights, dismissInsight } = useStore();
+  const [insights, setInsights] = useState<FocusInsight[]>([]);
+
+  // Load insights on mount
+  useEffect(() => {
+    const activeInsights = getActiveInsights();
+    setInsights(activeInsights);
+  }, [getActiveInsights]);
 
   const stats = useMemo(() => {
     const now = Date.now();
@@ -144,6 +153,23 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </div>
         </div>
       </header>
+
+      {/* Focus Patterns Insights */}
+      {insights.length > 0 && (
+        <div className="space-y-3 mb-8">
+          <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Focus Patterns</h2>
+          {insights.map((insight) => (
+            <InsightCard
+              key={insight.id}
+              insight={insight}
+              onDismiss={(id) => {
+                dismissInsight(id);
+                setInsights(insights.filter(i => i.id !== id));
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Key Stats Grid */}
       <div className="grid grid-cols-2 gap-3 mb-8">

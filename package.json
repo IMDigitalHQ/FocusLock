@@ -12,16 +12,17 @@
     "sync-version": "node scripts/sync-version.js"
   },
   "dependencies": {
-    "uuid": "^13.0.0",
-    "react-dom": "^19.2.3",
     "framer-motion": "^12.25.0",
+    "lucide-react": "^0.562.0",
     "react": "^19.2.3",
-    "zustand": "^5.0.9",
-    "lucide-react": "^0.562.0"
+    "react-dom": "^19.2.3",
+    "uuid": "^13.0.0",
+    "zustand": "^5.0.9"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "terser": "^5.44.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }

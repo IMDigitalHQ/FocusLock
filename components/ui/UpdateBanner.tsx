@@ -8,8 +8,10 @@ import { RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './Button';
 import { useUpdateDetector } from '../../hooks/useUpdateDetector';
+import { useLocale } from '../../hooks/useLocale';
 
 export function UpdateBanner() {
+  const { t } = useLocale();
   const { updateAvailable, applyUpdate } = useUpdateDetector();
   const [dismissed, setDismissed] = useState(false);
 
@@ -30,8 +32,8 @@ export function UpdateBanner() {
           <div className="flex items-center gap-3">
             <RefreshCw className="w-5 h-5 animate-spin" />
             <div>
-              <p className="font-medium">New version available!</p>
-              <p className="text-sm text-blue-100">Update now to get the latest features and improvements</p>
+              <p className="font-medium">{t?.update?.newVersionAvailable || 'New version available!'}</p>
+              <p className="text-sm text-blue-100">{t?.update?.updateMessage || 'Update now to get the latest features and improvements'}</p>
             </div>
           </div>
 
@@ -42,7 +44,7 @@ export function UpdateBanner() {
               className="!bg-white/10 !text-white hover:!bg-white/20 !border-white/20"
             >
               <X className="w-4 h-4 mr-2" />
-              Later
+              {t?.update?.later || 'Later'}
             </Button>
             <Button
               variant="primary"
@@ -50,7 +52,7 @@ export function UpdateBanner() {
               className="!bg-white !text-blue-600 hover:!bg-blue-50"
             >
               <RefreshCw className="w-4 h-4 mr-2" />
-              Update Now
+              {t?.update?.updateNow || 'Update Now'}
             </Button>
           </div>
         </div>

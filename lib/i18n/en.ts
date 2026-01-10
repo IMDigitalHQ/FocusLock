@@ -31,6 +31,17 @@ export const en = {
     deleteTask: 'Delete task',
     minutes: 'min',
     minutesEstimate: 'min est.',
+    clickToEditDuration: 'Click to edit duration',
+    subtaskTitle: 'Subtask title...',
+    addSubtask: 'Add subtask',
+    add: 'Add',
+    subtasksCount: 'subtasks',
+    deleteSubtask: 'Delete subtask',
+    cooldownActive: 'Rest period active',
+    cooldownMessage: 'Take a moment to rest before starting again. This helps you stay focused.',
+    cooldownRemaining: 'remaining',
+    inCooldown: 'In rest period...',
+    cooldownPeriod: 'Rest period',
   },
 
   // Lock Screen
@@ -49,6 +60,8 @@ export const en = {
     focusMinutesForBreak: 'Focus 15m+ to earn break time',
     thresholdLabel: '15m',
     goalLabel: 'Goal',
+    minForBreak: 'min for break',
+    minNeededForBreak: 'min needed for break',
   },
 
   // Emergency Exit
@@ -66,24 +79,36 @@ export const en = {
   // Unlock Screen
   unlockScreen: {
     unlocked: 'UNLOCKED',
-    taskCompleted: 'Task Completed',
+    breakTime: 'Break Time',
+    breakMessage: "You've earned a break. Rest and recharge.",
     focused: 'Focused',
+    earned: 'Earned',
+    timeRemaining: 'Time Remaining',
+    breakEndingSoon: 'Break ending soon...',
+    stayInApp: 'Stay in the app. If you leave when the timer ends, it will count as a breach.',
+    startNextTaskEarly: 'Start Next Task Early',
+    addMoreTasks: 'Add More Tasks',
+    taskCompleted: 'Task Completed',
     breakEarned: 'Break Earned',
-    breakMessage: "You've earned a break. Use this time to rest and recharge.",
     fastForward: 'Fast Forward (-1m)',
     nextSessionStarts: 'Next session starts in',
     continueNextTask: 'Continue with Next Task',
     allTasksCompleted: 'All tasks completed!',
-    addMoreTasks: 'Add More Tasks',
   },
 
   // Breach Screen
   breachScreen: {
     title: 'Session Breach Detected',
+    sessionInterrupted: 'Session Interrupted',
     message: 'You closed the app while a focus session was active. The session has been terminated and progress was lost.',
     important: 'Important',
     tip: 'To maintain focus sessions, keep the app open and use the Emergency Exit feature if you need to stop early.',
     returnToDashboard: 'Return to Dashboard',
+    extraStructureActive: 'Extra structure active',
+    minFocus: 'Minimum focus',
+    rewardPercent: 'Reward',
+    ofFocusTime: 'of focus time',
+    temporaryAdjustments: 'These adjustments are temporary and will be reversed after successful sessions.',
   },
 
   // Insights Screen
@@ -160,10 +185,38 @@ export const en = {
   },
   music: {
     title: 'Focus Music',
+    nowPlaying: 'Now Playing',
+    paused: 'Paused',
+    selectTrack: 'Select Track',
+    volume: 'Volume',
+    play: 'Play',
+    pause: 'Pause',
+    musicOff: 'Music is off',
+    enableMusic: 'Enable Music',
+    musicControls: 'Music controls',
+  },
+  update: {
+    newVersionAvailable: 'New version available!',
+    updateMessage: 'Update now to get the latest features and improvements',
+    later: 'Later',
+    updateNow: 'Update Now',
+    updatedTo: 'Updated to',
+    updatedMessage: 'Focus Lock has been updated with new features and improvements.',
+    dismiss: 'Dismiss',
+  },
+  install: {
+    title: 'Install App',
+    subtitle: 'Enable full focus protection.',
+    addToHomeScreen: 'Add to Home Screen',
+    iosInstructions: 'Tap',
+    share: 'Share',
+    then: 'then',
   },
   subtasks: {
     complete: 'Complete Subtask',
     lastOne: "Last one! You're almost there.",
+    progress: 'Progress',
+    allComplete: 'All subtasks complete',
   },
   focusDuration: {
     accept: 'Start Session',
@@ -176,15 +229,57 @@ export const en = {
   common: {
     minutes: 'min',
   },
+  pip: {
+    openPip: 'Open floating timer',
+    closePip: 'Close floating timer',
+    pipNotSupported: 'Floating timer not supported in this browser',
+    focusSession: 'Focus Session',
+    breakTime: 'Break Time',
+  },
+  pickupDetection: {
+    title: 'Phone Pickup Detection',
+    description: 'Gentle reminder when you pick up your phone during focus',
+    actionLabel: 'Enable pickup detection',
+    enableButton: 'Enable',
+    disableButton: 'Disable',
+    permissionRequired: 'Requires motion sensor permission',
+    reminder: 'Still in focus mode...',
+    notSupported: 'Not supported on this device',
+    permissionDenied: 'Permission denied',
+  },
+
+  // Capture & Release (Thought Dump)
+  thoughtDump: {
+    capture: 'Capture Thought',
+    placeholder: "What's on your mind?",
+    captured: 'Captured!',
+    title: 'Captured Thoughts',
+    noThoughts: 'No thoughts captured',
+    markReviewed: 'Done',
+    clearReviewed: 'Clear reviewed',
+    reviewLater: 'Review these after your session',
+    tooltip: 'Quick capture a thought',
+  },
+
+  // Completed Tasks
+  completedTasks: {
+    title: 'Recently Completed',
+    restore: 'Restore',
+    minutesAgo: '{n}m ago',
+    hoursAgo: '{n}h ago',
+    yesterday: 'Yesterday',
+    daysAgo: '{n}d ago',
+    showingLast: 'Showing last {n} days',
+  },
 };
 
 // Create a deep partial type that allows string values
 type DeepStringify<T> = {
   [K in keyof T]: T[K] extends object
-    ? T[K] extends readonly any[]
-      ? T[K]
-      : DeepStringify<T[K]>
-    : string;
+  ? T[K] extends readonly any[]
+  ? T[K]
+  : DeepStringify<T[K]>
+  : string;
 };
 
 export type Translation = DeepStringify<typeof en>;

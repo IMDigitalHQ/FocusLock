@@ -4,6 +4,7 @@
  */
 
 import { AppMode } from '../types';
+import { getIsPiPActive } from './pipState';
 
 /**
  * Integrity check result
@@ -22,6 +23,12 @@ export function monitorVisibility(
 ): () => void {
   const handleVisibilityChange = () => {
     const currentMode = getCurrentMode();
+
+    // Skip breach detection if PiP window is open (legitimate focus loss)
+    if (getIsPiPActive()) {
+      console.log('[Integrity] Visibility change ignored - PiP window active');
+      return;
+    }
 
     // Only trigger breach if in LOCKED mode and tab is hidden
     if (document.hidden && currentMode === AppMode.LOCKED) {

@@ -67,6 +67,7 @@ export interface AppState {
   musicEnabled: boolean;
   musicVolume: number; // 0-100
   suggestedFocusDuration: number | null; // Minutes, calculated dynamically
+  pickupDetectionEnabled: boolean; // Phone pickup detection during focus
 
   // Weekly Review
   lastWeeklyReviewDate: number | null; // Timestamp of last review
@@ -83,6 +84,8 @@ export interface AppState {
   addTask: (title: string, duration: number, parentTaskId?: string) => void;
   completeTask: (id: string) => void;
   deleteTask: (id: string) => void;
+  updateTaskDuration: (id: string, newDuration: number) => void;
+  restoreTask: (id: string) => void; // Restore a completed task back to active
   startFocus: () => void;
   enterEmergency: () => void;
   cancelEmergency: () => void;
@@ -95,11 +98,14 @@ export interface AppState {
   setWakeLockEnabled: (enabled: boolean) => void;
   setMusicEnabled: (enabled: boolean) => void;
   setMusicVolume: (volume: number) => void;
+  setPickupDetectionEnabled: (enabled: boolean) => void;
 
   // Task Chunking Actions
   generateSubtasks: (taskId: string, subtaskTitles: string[]) => void;
+  deleteSubtask: (subtaskId: string) => void;
   setActiveSubtask: (subtaskId: string | null) => void;
   completeSubtaskAndShowNext: (subtaskId: string) => void;
+  toggleSubtask: (subtaskId: string) => void; // Toggle completion status of a subtask
 
   // Weekly Review Actions
   saveWeeklyReview: (note: WeeklyReviewNote) => void;
@@ -121,6 +127,15 @@ export interface AppState {
   recordSuccessfulSession: () => void;
   recordInterruptedSession: () => void;
   checkCooldownStatus: () => boolean; // Returns true if in cooldown
+
+  // Capture & Release (Thought Dump) - State
+  thoughtDumps: ThoughtDump[];
+
+  // Capture & Release Actions
+  addThoughtDump: (content: string) => void;
+  markThoughtReviewed: (id: string) => void;
+  clearReviewedThoughts: () => void;
+  getSessionThoughts: (sessionId?: string) => ThoughtDump[];
 }
 
 // ==================== NEW FEATURE DATA MODELS ====================
@@ -174,4 +189,16 @@ export interface StrictnessConfig {
   requiresReflection: boolean;
   supportiveMessage: string; // Helpful, non-judgmental message
   levelName: string; // e.g., "Normaal", "Licht strenger"
+}
+
+/**
+ * ThoughtDump
+ * Quick captured thought during focus session (Capture & Release feature)
+ */
+export interface ThoughtDump {
+  id: string;
+  content: string;
+  capturedAt: number; // timestamp
+  sessionId: string; // which focus session this was captured in
+  reviewed: boolean; // marked after user reviews post-session
 }

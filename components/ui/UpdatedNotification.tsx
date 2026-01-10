@@ -8,8 +8,10 @@ import { CheckCircle, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useUpdateDetector } from '../../hooks/useUpdateDetector';
 import { APP_VERSION } from '../../lib/version';
+import { useLocale } from '../../hooks/useLocale';
 
 export function UpdatedNotification() {
+  const { t } = useLocale();
   const { hasJustUpdated } = useUpdateDetector();
   const [visible, setVisible] = useState(false);
 
@@ -47,17 +49,17 @@ export function UpdatedNotification() {
 
             <div className="flex-1 min-w-0">
               <h3 className="text-zinc-50 font-medium mb-1">
-                Updated to v{APP_VERSION}
+                {t?.update?.updatedTo || 'Updated to'} v{APP_VERSION}
               </h3>
               <p className="text-zinc-400 text-sm">
-                Focus Lock has been updated with new features and improvements.
+                {t?.update?.updatedMessage || 'Focus Lock has been updated with new features and improvements.'}
               </p>
             </div>
 
             <button
               onClick={() => setVisible(false)}
               className="flex-shrink-0 text-zinc-500 hover:text-zinc-300 transition-colors"
-              aria-label="Dismiss"
+              aria-label={t?.update?.dismiss || 'Dismiss'}
             >
               <X className="w-5 h-5" />
             </button>

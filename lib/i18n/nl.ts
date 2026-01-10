@@ -33,6 +33,17 @@ export const nl: Translation = {
     deleteTask: 'Taak verwijderen',
     minutes: 'min',
     minutesEstimate: 'min geschat',
+    clickToEditDuration: 'Klik om duur aan te passen',
+    subtaskTitle: 'Subtaak titel...',
+    addSubtask: 'Subtaak toevoegen',
+    add: 'Toevoegen',
+    subtasksCount: 'subtaken',
+    deleteSubtask: 'Verwijder subtaak',
+    cooldownActive: 'Rustperiode actief',
+    cooldownMessage: 'Neem even rust voordat je opnieuw begint. Dit helpt je om gefocust te blijven.',
+    cooldownRemaining: 'resterend',
+    inCooldown: 'In rustperiode...',
+    cooldownPeriod: 'Rustperiode',
   },
 
   // Lock Screen
@@ -51,6 +62,8 @@ export const nl: Translation = {
     focusMinutesForBreak: 'Focus 15m+ om pauzetijd te verdienen',
     thresholdLabel: '15m',
     goalLabel: 'Doel',
+    minForBreak: 'min voor pauze',
+    minNeededForBreak: 'min nodig voor pauze',
   },
 
   // Emergency Exit
@@ -68,24 +81,36 @@ export const nl: Translation = {
   // Unlock Screen
   unlockScreen: {
     unlocked: 'ONTGRENDELD',
-    taskCompleted: 'Taak Voltooid',
+    breakTime: 'Pauzetijd',
+    breakMessage: 'Je hebt een pauze verdiend. Rust en laad op.',
     focused: 'Gefocust',
+    earned: 'Verdiend',
+    timeRemaining: 'Resterende Tijd',
+    breakEndingSoon: 'Pauze eindigt binnenkort...',
+    stayInApp: 'Blijf in de app. Als je vertrekt wanneer de timer afloopt, telt dit als overtreding.',
+    startNextTaskEarly: 'Start Volgende Taak Eerder',
+    addMoreTasks: 'Meer Taken Toevoegen',
+    taskCompleted: 'Taak Voltooid',
     breakEarned: 'Pauze Verdiend',
-    breakMessage: 'Je hebt een pauze verdiend. Gebruik deze tijd om te rusten en op te laden.',
     fastForward: 'Doorspoelen (-1m)',
     nextSessionStarts: 'Volgende sessie start over',
     continueNextTask: 'Doorgaan met Volgende Taak',
     allTasksCompleted: 'Alle taken voltooid!',
-    addMoreTasks: 'Meer Taken Toevoegen',
   },
 
   // Breach Screen
   breachScreen: {
     title: 'Sessie Overtreding Gedetecteerd',
+    sessionInterrupted: 'Sessie onderbroken',
     message: 'Je hebt de app gesloten terwijl een focussessie actief was. De sessie is beëindigd en voortgang is verloren.',
     important: 'Belangrijk',
-    tip: 'Om focussessies te behouden, houd de app open en gebruik de Nooduitgang functie als je vroegtijdig moet stoppen.',
+    tip: 'Houd de app open tijdens focussessies. Gebruik de nooduitgang als je eerder wilt stoppen.',
     returnToDashboard: 'Terug naar Dashboard',
+    extraStructureActive: 'Extra structuur actief',
+    minFocus: 'Minimale focus',
+    rewardPercent: 'Beloning',
+    ofFocusTime: 'van focustijd',
+    temporaryAdjustments: 'Deze aanpassingen zijn tijdelijk en worden teruggedraaid bij succesvolle sessies.',
   },
 
   // Insights Screen
@@ -162,10 +187,38 @@ export const nl: Translation = {
   },
   music: {
     title: 'Focusmuziek',
+    nowPlaying: 'Nu Afspelend',
+    paused: 'Gepauzeerd',
+    selectTrack: 'Kies Nummer',
+    volume: 'Volume',
+    play: 'Afspelen',
+    pause: 'Pauzeren',
+    musicOff: 'Muziek staat uit',
+    enableMusic: 'Muziek aanzetten',
+    musicControls: 'Muziekbediening',
+  },
+  update: {
+    newVersionAvailable: 'Nieuwe versie beschikbaar!',
+    updateMessage: 'Update nu om de nieuwste functies en verbeteringen te krijgen',
+    later: 'Later',
+    updateNow: 'Nu Updaten',
+    updatedTo: 'Bijgewerkt naar',
+    updatedMessage: 'Focus Lock is bijgewerkt met nieuwe functies en verbeteringen.',
+    dismiss: 'Sluiten',
+  },
+  install: {
+    title: 'Installeer App',
+    subtitle: 'Schakel volledige focusbescherming in.',
+    addToHomeScreen: 'Toevoegen aan Startscherm',
+    iosInstructions: 'Tik op',
+    share: 'Delen',
+    then: 'dan',
   },
   subtasks: {
     complete: 'Subtaak Voltooien',
     lastOne: 'Laatste! Je bent er bijna.',
+    progress: 'Voortgang',
+    allComplete: 'Alle subtaken voltooid',
   },
   focusDuration: {
     accept: 'Sessie Starten',
@@ -177,5 +230,46 @@ export const nl: Translation = {
   },
   common: {
     minutes: 'min',
+  },
+  pip: {
+    openPip: 'Zwevende timer openen',
+    closePip: 'Zwevende timer sluiten',
+    pipNotSupported: 'Zwevende timer niet ondersteund in deze browser',
+    focusSession: 'Focussessie',
+    breakTime: 'Pauzetijd',
+  },
+  pickupDetection: {
+    title: 'Telefoon Detectie',
+    description: 'Vriendelijke herinnering als je je telefoon pakt',
+    actionLabel: 'Detectie inschakelen',
+    enableButton: 'Inschakelen',
+    disableButton: 'Uitschakelen',
+    permissionRequired: 'Vereist sensortoestemming',
+    reminder: 'Focus modus is actief...',
+    notSupported: 'Niet ondersteund op dit apparaat',
+    permissionDenied: 'Toestemming geweigerd',
+  },
+
+  // Capture & Release (Thought Dump)
+  thoughtDump: {
+    capture: 'Gedachte Vastleggen',
+    placeholder: 'Wat zit er in je hoofd?',
+    captured: 'Vastgelegd!',
+    title: 'Vastgelegde Gedachten',
+    noThoughts: 'Geen gedachten vastgelegd',
+    markReviewed: 'Klaar',
+    clearReviewed: 'Bekeken wissen',
+    reviewLater: 'Bekijk deze na je sessie',
+    tooltip: 'Leg snel een gedachte vast',
+  },
+
+  completedTasks: {
+    title: 'Recent Voltooid',
+    restore: 'Herstellen',
+    minutesAgo: '{n}m geleden',
+    hoursAgo: '{n}u geleden',
+    yesterday: 'Gisteren',
+    daysAgo: '{n}d geleden',
+    showingLast: 'Toont laatste {n} dagen',
   },
 };

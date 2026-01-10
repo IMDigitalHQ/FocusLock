@@ -24,7 +24,7 @@ import { generateInsights, shouldShowInsights, getTimeOfDay } from './lib/focusP
 import { shouldShowWeeklyReview, createWeeklyReview } from './lib/weeklyReview';
 import { calculateSuggestedDuration, adjustForRecentPerformance } from './lib/dynamicFocusLength';
 import { backgroundMusic } from './lib/backgroundMusic';
-import { WeeklyReviewNote, FocusInsight } from './types';
+import { WeeklyReviewNote, FocusInsight, ThoughtDump } from './types';
 
 const MIN_FOCUS_FOR_REWARD_MS = 15 * 60 * 1000; // 15 minutes
 const REWARD_RATIO = 0.3; // 30%
@@ -55,6 +55,7 @@ export const useStore = create<AppState>()(
       musicEnabled: false,
       musicVolume: 50,
       suggestedFocusDuration: null,
+      pickupDetectionEnabled: false, // Disabled by default
 
       // Weekly Review
       lastWeeklyReviewDate: null,
@@ -66,6 +67,9 @@ export const useStore = create<AppState>()(
 
       // Task Chunking
       activeSubtaskId: null,
+
+      // Capture & Release (Thought Dump)
+      thoughtDumps: [],
 
       addTask: (title, duration) => {
         const newTask: Task = {
@@ -92,6 +96,50 @@ export const useStore = create<AppState>()(
         });
       },
 
+      updateTaskDuration: (id, newDuration) => {
+        set((state) => {
+          const updatedTasks = state.tasks.map((t) =>
+            t.id === id ? { ...t, durationMinutes: newDuration } : t
+          );
+          // Persist to IndexedDB asynchronously
+          db.saveTasks(updatedTasks).catch(console.error);
+          return { tasks: updatedTasks };
+        });
+      },
+
+      restoreTask: (id) => {
+        set((state) => {
+          const updatedTasks = state.tasks.map((t) => {
+            if (t.id === id) {
+              // Remove completedAt to make it active again
+              const { completedAt, ...taskWithoutCompletion } = t;
+              return taskWithoutCompletion;
+            }
+            // Also restore subtasks if this is a parent task
+            if (t.parentTaskId === id && t.completedAt) {
+              const { completedAt, ...subtaskWithoutCompletion } = t;
+              return subtaskWithoutCompletion;
+            }
+            return t;
+          });
+
+          // Persist to IndexedDB asynchronously
+          db.saveTasks(updatedTasks).catch(console.error);
+
+          // Show notification
+          const task = state.tasks.find(t => t.id === id);
+          if (task) {
+            showNotification({
+              title: 'Task Restored',
+              body: `"${task.title}" is back in your active tasks`,
+              tag: 'task-restore',
+            }).catch(console.error);
+          }
+
+          return { tasks: updatedTasks };
+        });
+      },
+
       completeTask: (id) => {
         const now = Date.now();
         const state = get();
@@ -100,7 +148,7 @@ export const useStore = create<AppState>()(
         // 1. Calculate Duration
         let sessionDurationMs = 0;
         if (currentSession) {
-            sessionDurationMs = now - currentSession.startTime;
+          sessionDurationMs = now - currentSession.startTime;
         }
 
         // 2. Update Task
@@ -116,15 +164,15 @@ export const useStore = create<AppState>()(
 
         // 5. Update Session History with success tracking
         const updatedSessions = state.sessions.map(s =>
-            s.id === state.currentSessionId
+          s.id === state.currentSessionId
             ? {
-                ...s,
-                endTime: now,
-                durationSeconds: Math.floor(sessionDurationMs / 1000),
-                tasksCompleted: s.tasksCompleted + 1,
-                wasSuccessful,
-                integrityLevelAtStart: state.focusIntegrityLevel
-              }
+              ...s,
+              endTime: now,
+              durationSeconds: Math.floor(sessionDurationMs / 1000),
+              tasksCompleted: s.tasksCompleted + 1,
+              wasSuccessful,
+              integrityLevelAtStart: state.focusIntegrityLevel
+            }
             : s
         );
 
@@ -133,7 +181,7 @@ export const useStore = create<AppState>()(
 
         // Only calculate reward if in LOCKED mode (prevent farming via debug/glitches)
         if (state.mode === AppMode.LOCKED && wasSuccessful) {
-            rewardMs = calculateReward(sessionDurationMs, strictnessConfig);
+          rewardMs = calculateReward(sessionDurationMs, strictnessConfig);
         }
 
         // 7. Device Feedback - Task Complete
@@ -159,84 +207,84 @@ export const useStore = create<AppState>()(
 
         // 9. Determine Next State
         if (rewardMs > 0) {
-            // Earned a break
-            const newState = {
-                tasks: updatedTasks,
-                sessions: updatedSessions,
-                mode: AppMode.UNLOCKED,
-                unlockEndTime: now + rewardMs,
-                lastFocusDuration: sessionDurationMs,
-                currentSessionId: null,
-                focusIntegrityLevel: newIntegrityLevel,
-                consecutiveSuccesses: newConsecutiveSuccesses,
-            };
+          // Earned a break
+          const newState = {
+            tasks: updatedTasks,
+            sessions: updatedSessions,
+            mode: AppMode.UNLOCKED,
+            unlockEndTime: now + rewardMs,
+            lastFocusDuration: sessionDurationMs,
+            currentSessionId: null,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: newConsecutiveSuccesses,
+          };
 
-            set(newState);
+          set(newState);
 
-            // Device Feedback - Break Earned
-            triggerHaptic(HAPTIC_PATTERNS.BREAK_EARNED);
-            const durationMin = Math.floor(sessionDurationMs / 60000);
-            const breakMin = Math.floor(rewardMs / 60000);
-            showNotification(
-              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, true)
-            ).catch(console.error);
-            showNotification(
-              NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)
-            ).catch(console.error);
+          // Device Feedback - Break Earned
+          triggerHaptic(HAPTIC_PATTERNS.BREAK_EARNED);
+          const durationMin = Math.floor(sessionDurationMs / 60000);
+          const breakMin = Math.floor(rewardMs / 60000);
+          showNotification(
+            NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, true)
+          ).catch(console.error);
+          showNotification(
+            NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)
+          ).catch(console.error);
 
-            // Cleanup device features (wake lock, fullscreen)
-            cleanupDeviceAfterFocus().catch(console.error);
+          // Cleanup device features (wake lock, fullscreen)
+          cleanupDeviceAfterFocus().catch(console.error);
 
-            // Persist to IndexedDB
-            db.saveTasks(updatedTasks).catch(console.error);
-            db.saveSessions(updatedSessions).catch(console.error);
-            db.saveAppState({
-              mode: newState.mode,
-              currentSessionId: newState.currentSessionId,
-              unlockEndTime: newState.unlockEndTime,
-              lastFocusDuration: newState.lastFocusDuration,
-              focusIntegrityLevel: newState.focusIntegrityLevel,
-              consecutiveSuccesses: newState.consecutiveSuccesses,
-            }).catch(console.error);
+          // Persist to IndexedDB
+          db.saveTasks(updatedTasks).catch(console.error);
+          db.saveSessions(updatedSessions).catch(console.error);
+          db.saveAppState({
+            mode: newState.mode,
+            currentSessionId: newState.currentSessionId,
+            unlockEndTime: newState.unlockEndTime,
+            lastFocusDuration: newState.lastFocusDuration,
+            focusIntegrityLevel: newState.focusIntegrityLevel,
+            consecutiveSuccesses: newState.consecutiveSuccesses,
+          }).catch(console.error);
         } else {
-            // No break earned (too short), keep locked, start new tracking session immediately.
-            const newSessionId = uuidv4();
-            const newSession: FocusSession = {
-                id: newSessionId,
-                startTime: now,
-                tasksCompleted: 0,
-                durationSeconds: 0,
-                integrityLevelAtStart: newIntegrityLevel,
-            };
+          // No break earned (too short), keep locked, start new tracking session immediately.
+          const newSessionId = uuidv4();
+          const newSession: FocusSession = {
+            id: newSessionId,
+            startTime: now,
+            tasksCompleted: 0,
+            durationSeconds: 0,
+            integrityLevelAtStart: newIntegrityLevel,
+          };
 
-            const newState = {
-                tasks: updatedTasks,
-                sessions: [...updatedSessions, newSession],
-                mode: AppMode.LOCKED,
-                currentSessionId: newSessionId,
-                lastFocusDuration: sessionDurationMs,
-                focusIntegrityLevel: newIntegrityLevel,
-                consecutiveSuccesses: newConsecutiveSuccesses,
-            };
+          const newState = {
+            tasks: updatedTasks,
+            sessions: [...updatedSessions, newSession],
+            mode: AppMode.LOCKED,
+            currentSessionId: newSessionId,
+            lastFocusDuration: sessionDurationMs,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: newConsecutiveSuccesses,
+          };
 
-            set(newState);
+          set(newState);
 
-            // Device Feedback - No break, stay locked
-            const durationMin = Math.floor(sessionDurationMs / 60000);
-            showNotification(
-              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
-            ).catch(console.error);
+          // Device Feedback - No break, stay locked
+          const durationMin = Math.floor(sessionDurationMs / 60000);
+          showNotification(
+            NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
+          ).catch(console.error);
 
-            // Persist to IndexedDB
-            db.saveTasks(updatedTasks).catch(console.error);
-            db.saveSessions([...updatedSessions, newSession]).catch(console.error);
-            db.saveAppState({
-              mode: newState.mode,
-              currentSessionId: newState.currentSessionId,
-              lastFocusDuration: newState.lastFocusDuration,
-              focusIntegrityLevel: newState.focusIntegrityLevel,
-              consecutiveSuccesses: newState.consecutiveSuccesses,
-            }).catch(console.error);
+          // Persist to IndexedDB
+          db.saveTasks(updatedTasks).catch(console.error);
+          db.saveSessions([...updatedSessions, newSession]).catch(console.error);
+          db.saveAppState({
+            mode: newState.mode,
+            currentSessionId: newState.currentSessionId,
+            lastFocusDuration: newState.lastFocusDuration,
+            focusIntegrityLevel: newState.focusIntegrityLevel,
+            consecutiveSuccesses: newState.consecutiveSuccesses,
+          }).catch(console.error);
         }
       },
 
@@ -314,18 +362,18 @@ export const useStore = create<AppState>()(
         let updatedSessions = state.sessions;
 
         if (currentSession) {
-             updatedSessions = state.sessions.map(s =>
-                s.id === state.currentSessionId
-                ? {
-                    ...s,
-                    endTime: now,
-                    durationSeconds: Math.floor((now - s.startTime)/1000),
-                    wasEmergencyExit: true,
-                    exitReason: reason,
-                    wasSuccessful: false, // Emergency exit is not a success
-                  }
-                : s
-            );
+          updatedSessions = state.sessions.map(s =>
+            s.id === state.currentSessionId
+              ? {
+                ...s,
+                endTime: now,
+                durationSeconds: Math.floor((now - s.startTime) / 1000),
+                wasEmergencyExit: true,
+                exitReason: reason,
+                wasSuccessful: false, // Emergency exit is not a success
+              }
+              : s
+          );
         }
 
         // Increase integrity level due to interrupted session
@@ -431,29 +479,29 @@ export const useStore = create<AppState>()(
       reduceUnlockTime: (ms) => {
         const { unlockEndTime } = get();
         if (unlockEndTime) {
-            const newTime = Math.max(Date.now(), unlockEndTime - ms);
-            set({ unlockEndTime: newTime });
-            db.saveAppState({ unlockEndTime: newTime }).catch(console.error);
+          const newTime = Math.max(Date.now(), unlockEndTime - ms);
+          set({ unlockEndTime: newTime });
+          db.saveAppState({ unlockEndTime: newTime }).catch(console.error);
         }
       },
 
       exitToDashboard: () => {
-         const newState = {
+        const newState = {
           mode: AppMode.IDLE,
           currentSessionId: null,
           unlockEndTime: null
         };
 
-         set(newState);
+        set(newState);
 
-         // Cleanup device features when exiting to dashboard
-         cleanupDeviceAfterFocus().catch(console.error);
+        // Cleanup device features when exiting to dashboard
+        cleanupDeviceAfterFocus().catch(console.error);
 
-         db.saveAppState({
-           mode: newState.mode,
-           currentSessionId: newState.currentSessionId,
-           unlockEndTime: newState.unlockEndTime,
-         }).catch(console.error);
+        db.saveAppState({
+          mode: newState.mode,
+          currentSessionId: newState.currentSessionId,
+          unlockEndTime: newState.unlockEndTime,
+        }).catch(console.error);
       },
 
       // --- Settings Actions ---
@@ -489,41 +537,41 @@ export const useStore = create<AppState>()(
         // killed the app (closed tab/swipe away) instead of using the proper exit.
         // PUNISHMENT: Go to BREACHED mode + increase strictness.
         if (state.mode === AppMode.LOCKED || state.mode === AppMode.EMERGENCY) {
-            // Increase integrity level due to breach
-            const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
-            const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
-            const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+          // Increase integrity level due to breach
+          const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+          const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
+          const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
 
-            set({
-              mode: AppMode.BREACHED,
-              focusIntegrityLevel: newIntegrityLevel,
-              consecutiveSuccesses: 0,
-              cooldownEndTime,
-              lastBreachTime: Date.now(),
-            });
+          set({
+            mode: AppMode.BREACHED,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: 0,
+            cooldownEndTime,
+            lastBreachTime: Date.now(),
+          });
 
-            // Device Feedback - Breach Detected
-            triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
-            showNotification(
-              NOTIFICATIONS.BREACH_DETECTED()
-            ).catch(console.error);
+          // Device Feedback - Breach Detected
+          triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
+          showNotification(
+            NOTIFICATIONS.BREACH_DETECTED()
+          ).catch(console.error);
 
-            db.saveAppState({
-              mode: AppMode.BREACHED,
-              focusIntegrityLevel: newIntegrityLevel,
-              consecutiveSuccesses: 0,
-              cooldownEndTime,
-              lastBreachTime: Date.now(),
-            }).catch(console.error);
+          db.saveAppState({
+            mode: AppMode.BREACHED,
+            focusIntegrityLevel: newIntegrityLevel,
+            consecutiveSuccesses: 0,
+            cooldownEndTime,
+            lastBreachTime: Date.now(),
+          }).catch(console.error);
         }
       },
 
       acknowledgeBreach: () => {
         const state = get();
         const newState = {
-            mode: AppMode.IDLE,
-            currentSessionId: null,
-            unlockEndTime: null
+          mode: AppMode.IDLE,
+          currentSessionId: null,
+          unlockEndTime: null
         };
 
         set(newState);
@@ -600,6 +648,10 @@ export const useStore = create<AppState>()(
         backgroundMusic.setVolume(volume);
       },
 
+      setPickupDetectionEnabled: (enabled) => {
+        set({ pickupDetectionEnabled: enabled });
+      },
+
       // --- Task Chunking Actions ---
 
       generateSubtasks: (taskId, subtaskTitles) => {
@@ -607,32 +659,63 @@ export const useStore = create<AppState>()(
         const parentTask = state.tasks.find((t) => t.id === taskId);
         if (!parentTask) return;
 
-        // Create subtasks
-        const subtasks: Task[] = subtaskTitles.map((title) => ({
+        // Create new subtasks
+        const newSubtasks: Task[] = subtaskTitles.map((title) => ({
           id: uuidv4(),
           title,
-          durationMinutes: Math.floor(parentTask.durationMinutes / subtaskTitles.length),
+          durationMinutes: Math.floor(parentTask.durationMinutes / Math.max(subtaskTitles.length, 1)),
           createdAt: Date.now(),
           parentTaskId: taskId,
           isSubtask: true,
         }));
 
-        // Update parent task with subtask references
+        // Get existing subtask IDs (if any)
+        const existingSubtaskIds = parentTask.subtasks || [];
+
+        // Update parent task with all subtask references (existing + new)
         const updatedParentTask = {
           ...parentTask,
-          subtasks: subtasks.map((s) => s.id),
+          subtasks: [...existingSubtaskIds, ...newSubtasks.map((s) => s.id)],
         };
 
+        // Update tasks array: keep all tasks except parent, add updated parent + new subtasks
         const updatedTasks = [
           ...state.tasks.filter((t) => t.id !== taskId),
           updatedParentTask,
-          ...subtasks,
+          ...newSubtasks,
         ];
 
         set({ tasks: updatedTasks });
 
         // Persist to IndexedDB
         db.saveTasks(updatedTasks).catch(console.error);
+      },
+
+      deleteSubtask: (subtaskId) => {
+        const state = get();
+        const subtask = state.tasks.find((t) => t.id === subtaskId);
+        if (!subtask || !subtask.parentTaskId) return;
+
+        // Remove subtask from parent's subtasks array
+        const parentTask = state.tasks.find((t) => t.id === subtask.parentTaskId);
+        if (!parentTask) return;
+
+        const updatedParentTask = {
+          ...parentTask,
+          subtasks: (parentTask.subtasks || []).filter(id => id !== subtaskId),
+        };
+
+        // Remove subtask from tasks array and update parent
+        const updatedTasks = [
+          ...state.tasks.filter((t) => t.id !== subtaskId && t.id !== subtask.parentTaskId),
+          updatedParentTask,
+        ];
+
+        set({ tasks: updatedTasks });
+
+        // Persist to IndexedDB
+        db.saveTasks(updatedTasks).catch(console.error);
+        db.deleteTask(subtaskId).catch(console.error);
       },
 
       setActiveSubtask: (subtaskId) => {
@@ -671,6 +754,59 @@ export const useStore = create<AppState>()(
         db.saveTasks(updatedTasks).catch(console.error);
 
         // Device feedback
+        triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
+      },
+
+      toggleSubtask: (subtaskId) => {
+        const state = get();
+        const subtask = state.tasks.find((t) => t.id === subtaskId);
+        if (!subtask || !subtask.isSubtask) return;
+
+        const now = Date.now();
+        const updatedTasks = state.tasks.map((t) =>
+          t.id === subtaskId
+            ? { ...t, completedAt: t.completedAt ? undefined : now }
+            : t
+        );
+
+        // Check if this was the last subtask and auto-complete parent
+        if (!subtask.completedAt && subtask.parentTaskId) {
+          const parentTask = updatedTasks.find((t) => t.id === subtask.parentTaskId);
+          if (parentTask && parentTask.subtasks) {
+            const allSubtasksCompleted = parentTask.subtasks.every((sid) => {
+              const st = updatedTasks.find((t) => t.id === sid);
+              return st && st.completedAt;
+            });
+
+            if (allSubtasksCompleted) {
+              // Auto-complete the parent task
+              const finalTasks = updatedTasks.map((t) =>
+                t.id === subtask.parentTaskId ? { ...t, completedAt: now } : t
+              );
+
+              set({ tasks: finalTasks });
+              db.saveTasks(finalTasks).catch(console.error);
+
+              // Show notification
+              showNotification({
+                title: 'Task Complete!',
+                body: `All subtasks finished for "${parentTask.title}"`,
+                tag: 'task-auto-complete',
+              }).catch(console.error);
+
+              // Enhanced haptic feedback for task completion
+              triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
+              return;
+            }
+          }
+        }
+
+        set({ tasks: updatedTasks });
+
+        // Persist to IndexedDB
+        db.saveTasks(updatedTasks).catch(console.error);
+
+        // Device feedback - subtle haptic for checkbox toggle
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
       },
 
@@ -727,6 +863,49 @@ export const useStore = create<AppState>()(
 
         set({ suggestedFocusDuration: adjusted });
         return adjusted;
+      },
+
+      // --- Capture & Release (Thought Dump) Actions ---
+
+      addThoughtDump: (content) => {
+        const state = get();
+        if (!content.trim() || !state.currentSessionId) return;
+
+        const newThought: ThoughtDump = {
+          id: uuidv4(),
+          content: content.trim(),
+          capturedAt: Date.now(),
+          sessionId: state.currentSessionId,
+          reviewed: false,
+        };
+
+        set((state) => ({
+          thoughtDumps: [...state.thoughtDumps, newThought],
+        }));
+
+        // Subtle haptic feedback
+        triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
+      },
+
+      markThoughtReviewed: (id) => {
+        set((state) => ({
+          thoughtDumps: state.thoughtDumps.map((t) =>
+            t.id === id ? { ...t, reviewed: true } : t
+          ),
+        }));
+      },
+
+      clearReviewedThoughts: () => {
+        set((state) => ({
+          thoughtDumps: state.thoughtDumps.filter((t) => !t.reviewed),
+        }));
+      },
+
+      getSessionThoughts: (sessionId) => {
+        const state = get();
+        const targetSession = sessionId || state.currentSessionId;
+        if (!targetSession) return [];
+        return state.thoughtDumps.filter((t) => t.sessionId === targetSession);
       },
     }),
     {
