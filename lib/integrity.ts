@@ -209,6 +209,13 @@ export function monitorFullscreen(
     const currentMode = getCurrentMode();
     const isInFullscreen = !!document.fullscreenElement;
 
+    // Skip breach detection if PiP window is open (legitimate fullscreen change)
+    if (getIsPiPActive()) {
+      console.log('[Integrity] Fullscreen change ignored - PiP window active');
+      wasInLockMode = false; // clear latch so it won't trip after PiP
+      return;
+    }
+
     // Track if we were in LOCKED mode when fullscreen was active
     if (currentMode === AppMode.LOCKED && isInFullscreen) {
       wasInLockMode = true;

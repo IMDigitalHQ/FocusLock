@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate } from 'lucide-react';
+import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
@@ -32,11 +32,21 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setMusicEnabled,
     pickupDetectionEnabled,
     setPickupDetectionEnabled,
+    notificationsEnabled,
+    setNotificationsEnabled,
   } = useStore();
 
   // Device motion for permission checking
   const deviceMotion = useDeviceMotion(false);
   const [permissionRequested, setPermissionRequested] = useState(false);
+  const [notificationPermissionStatus, setNotificationPermissionStatus] = useState<NotificationPermission | null>(null);
+
+  // Check notification permission status on mount
+  useEffect(() => {
+    if ('Notification' in window) {
+      setNotificationPermissionStatus(Notification.permission);
+    }
+  }, []);
 
   // Handle enabling pickup detection (with permission request for iOS)
   const handlePickupToggle = async () => {
@@ -57,6 +67,34 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     } else if (deviceMotion.hasPermission === true || deviceMotion.hasPermission === null) {
       // Android or permission already granted
       setPickupDetectionEnabled(true);
+    }
+  };
+
+  // Handle enabling notifications (with permission request)
+  const handleNotificationsToggle = async () => {
+    if (notificationsEnabled) {
+      // Just disable
+      setNotificationsEnabled(false);
+      return;
+    }
+
+    // Need to enable - request permission
+    if ('Notification' in window) {
+      const permission = await Notification.requestPermission();
+      setNotificationPermissionStatus(permission);
+      
+      if (permission === 'granted') {
+        setNotificationsEnabled(true);
+        // Show confirmation notification
+        try {
+          new Notification(t.settings?.notificationsTitle || 'Notifications Enabled', {
+            body: t.settings?.notificationsBody || 'You will now receive focus session notifications',
+            icon: '/android-chrome-192x192.png',
+          });
+        } catch (error) {
+          console.error('Failed to show notification:', error);
+        }
+      }
     }
   };
 
@@ -256,14 +294,14 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     }}
                     aria-label="Toggle wake lock"
                   >
-                    <div className="flex items-center gap-3">
-                      <Smartphone size={18} />
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <Smartphone size={18} className="shrink-0" />
                       <div className="text-left">
                         <div className="text-sm font-medium">{t.settings.wakeLockDescription}</div>
                       </div>
                     </div>
                     <div
-                      className="relative w-12 h-6 rounded-full transition-colors"
+                      className="relative w-12 h-6 rounded-full transition-colors shrink-0 ml-3"
                       style={{
                         backgroundColor: wakeLockEnabled ? 'var(--accent)' : 'var(--border-secondary)',
                       }}
@@ -359,6 +397,60 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         <motion.div
                           className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
                           animate={{ left: pickupDetectionEnabled ? 26 : 2 }}
+                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                        />
+                      </div>
+                    </button>
+                  </div>
+                )}
+
+                {/* Notifications Section */}
+                {'Notification' in window && (
+                  <div>
+                    <h3
+                      className="text-sm font-medium mb-3"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {t?.settings?.notificationsTitle || 'Notifications'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleNotificationsToggle}
+                      className="w-full flex items-center justify-between p-3 rounded-lg border transition-all"
+                      style={{
+                        backgroundColor: 'var(--bg-secondary)',
+                        borderColor: notificationsEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        color: 'var(--text-primary)',
+                      }}
+                      aria-label="Toggle notifications"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Bell size={18} />
+                        <div className="text-left">
+                          <div className="text-sm font-medium">
+                            {t?.settings?.notificationsActionLabel || 'Enable notifications'}
+                          </div>
+                          {notificationPermissionStatus === 'denied' && (
+                            <div className="text-xs text-red-400 mt-1">
+                              {t?.settings?.notificationsDenied || 'Permission denied - check app settings'}
+                            </div>
+                          )}
+                          {notificationPermissionStatus === 'granted' && (
+                            <div className="text-xs text-green-400 mt-1">
+                              {t?.settings?.notificationsGranted || 'Notifications enabled'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className="relative w-12 h-6 rounded-full transition-colors"
+                        style={{
+                          backgroundColor: notificationsEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        }}
+                      >
+                        <motion.div
+                          className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
+                          animate={{ left: notificationsEnabled ? 26 : 2 }}
                           transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                         />
                       </div>

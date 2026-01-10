@@ -12,6 +12,11 @@ export const en = {
     darkMode: 'Dark',
     wakeLock: 'Screen Wake Lock',
     wakeLockDescription: 'Keep screen awake during focus sessions',
+    notificationsTitle: 'Notifications',
+    notificationsActionLabel: 'Enable notifications',
+    notificationsBody: 'You will now receive focus session notifications',
+    notificationsGranted: 'Notifications enabled',
+    notificationsDenied: 'Permission denied - check app settings',
     comingSoon: 'Coming soon...',
   },
 
@@ -173,6 +178,9 @@ export const en = {
     },
     minFocus: 'Min focus',
     reward: 'Reward',
+    backToNormal: 'Back to normal',
+    session: 'session',
+    sessions: 'sessions',
   },
   weeklyReview: {
     title: 'Weekly Reflection',

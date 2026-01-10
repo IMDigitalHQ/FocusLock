@@ -176,6 +176,25 @@ export function getCooldownMessage(strictnessConfig: StrictnessConfig): string {
 }
 
 /**
+ * Estimate path back to normal (level 0)
+ * Returns the minimum number of successful sessions required and
+ * the total focus minutes needed if each session meets its level's minimum.
+ */
+export function getReturnToNormalEstimate(level: number): { sessionsToNormal: number; focusMinutesToNormal: number } {
+  const clampedLevel = Math.max(0, Math.min(3, level));
+
+  let focusMinutesToNormal = 0;
+  for (let current = clampedLevel; current > 0; current -= 1) {
+    focusMinutesToNormal += getStrictnessConfig(current).minFocusMinutes;
+  }
+
+  return {
+    sessionsToNormal: clampedLevel,
+    focusMinutesToNormal,
+  };
+}
+
+/**
  * Get color theme for strictness level (for UI hints)
  */
 export function getStrictnessColor(level: number): string {

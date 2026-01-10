@@ -15,10 +15,11 @@ interface PickupCallback {
 }
 
 // Detection thresholds
-const ACCELERATION_THRESHOLD = 12; // Total acceleration to trigger detection
+// Detection thresholds
+const ACCELERATION_THRESHOLD = 11; // Total acceleration to trigger detection (relaxed from 12)
 const ORIENTATION_CHANGE_THRESHOLD = 45; // Degrees change from flat
 const DEBOUNCE_MS = 5000; // Minimum time between detections
-const DETECTION_WINDOW_MS = 800; // Time window for pickup pattern
+const DETECTION_WINDOW_MS = 2000; // Time window for pickup pattern (increased from 800)
 
 /**
  * Custom hook for detecting phone pickup during focus sessions
@@ -127,6 +128,20 @@ export function useDeviceMotion(
             const isNowUpright = Math.abs(orientationBeta.current) > ORIENTATION_CHANGE_THRESHOLD &&
                 Math.abs(orientationBeta.current) < 135;
             const notDebounced = (now - lastPickupTime.current) > DEBOUNCE_MS;
+
+            if (isSignificantMovement) {
+                // Debug logging to understand why pickup might not trigger
+                if (!wasRecentlyFlat || !isNowUpright || !notDebounced) {
+                    console.log('[DeviceMotion] Movement detected but ignored:', {
+                        acc: totalAcceleration.toFixed(1),
+                        wasFlat: wasRecentlyFlat,
+                        isUpright: isNowUpright,
+                        debounced: notDebounced,
+                        beta: orientationBeta.current.toFixed(0),
+                        msSinceFlat: (now - lastFlatTime.current)
+                    });
+                }
+            }
 
             if (isSignificantMovement && wasRecentlyFlat && isNowUpright && notDebounced) {
                 lastPickupTime.current = now;

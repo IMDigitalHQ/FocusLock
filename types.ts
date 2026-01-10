@@ -1,3 +1,5 @@
+import type { NotificationOptions } from './lib/deviceIntegration';
+
 export interface Task {
   id: string;
   title: string;
@@ -68,6 +70,7 @@ export interface AppState {
   musicVolume: number; // 0-100
   suggestedFocusDuration: number | null; // Minutes, calculated dynamically
   pickupDetectionEnabled: boolean; // Phone pickup detection during focus
+  notificationsEnabled: boolean; // Push notifications for focus sessions
 
   // Weekly Review
   lastWeeklyReviewDate: number | null; // Timestamp of last review
@@ -81,6 +84,7 @@ export interface AppState {
   activeSubtaskId: string | null; // Current visible subtask during focus
 
   // Actions
+  notifyIfEnabled: (options: NotificationOptions) => Promise<boolean>;
   addTask: (title: string, duration: number, parentTaskId?: string) => void;
   completeTask: (id: string) => void;
   deleteTask: (id: string) => void;
@@ -99,6 +103,7 @@ export interface AppState {
   setMusicEnabled: (enabled: boolean) => void;
   setMusicVolume: (volume: number) => void;
   setPickupDetectionEnabled: (enabled: boolean) => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
 
   // Task Chunking Actions
   generateSubtasks: (taskId: string, subtaskTitles: string[]) => void;

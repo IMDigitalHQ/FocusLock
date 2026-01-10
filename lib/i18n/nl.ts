@@ -14,6 +14,11 @@ export const nl: Translation = {
     darkMode: 'Donker',
     wakeLock: 'Scherm Actief Houden',
     wakeLockDescription: 'Houd scherm wakker tijdens focussessies',
+    notificationsTitle: 'Meldingen',
+    notificationsActionLabel: 'Meldingen inschakelen',
+    notificationsBody: 'Je ontvangt nu meldingen voor focussessies',
+    notificationsGranted: 'Meldingen ingeschakeld',
+    notificationsDenied: 'Toestemming geweigerd - controleer app-instellingen',
     comingSoon: 'Binnenkort beschikbaar...',
   },
 
@@ -175,6 +180,9 @@ export const nl: Translation = {
     },
     minFocus: 'Minimale focus',
     reward: 'Beloning',
+    backToNormal: 'Terug naar normaal',
+    session: 'sessie',
+    sessions: 'sessies',
   },
   weeklyReview: {
     title: 'Wekelijkse Reflectie',

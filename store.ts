@@ -7,9 +7,11 @@ import {
   setupDeviceForFocus,
   cleanupDeviceAfterFocus,
   showNotification,
+  getNotificationPermission,
   triggerHaptic,
   NOTIFICATIONS,
   HAPTIC_PATTERNS,
+  NotificationOptions,
 } from './lib/deviceIntegration';
 import {
   getStrictnessConfig,
@@ -37,6 +39,22 @@ const MAX_REWARD_MS = 20 * 60 * 1000; // 20 minutes max
 export const useStore = create<AppState>()(
   persist(
     (set, get) => ({
+      // Helper: only send notifications when user enabled them and permission is granted
+      notifyIfEnabled: async (options: NotificationOptions) => {
+        const { notificationsEnabled } = get();
+        if (!notificationsEnabled) {
+          console.log('[Notifications] Skipped (disabled in settings)');
+          return false;
+        }
+
+        if (getNotificationPermission() !== 'granted') {
+          console.warn('[Notifications] Permission not granted; skipping');
+          return false;
+        }
+
+        return showNotification(options);
+      },
+
       mode: AppMode.IDLE,
       tasks: [],
       sessions: [],
@@ -56,6 +74,7 @@ export const useStore = create<AppState>()(
       musicVolume: 50,
       suggestedFocusDuration: null,
       pickupDetectionEnabled: false, // Disabled by default
+      notificationsEnabled: false, // Disabled by default - user must grant permission
 
       // Weekly Review
       lastWeeklyReviewDate: null,
@@ -129,7 +148,7 @@ export const useStore = create<AppState>()(
           // Show notification
           const task = state.tasks.find(t => t.id === id);
           if (task) {
-            showNotification({
+            get().notifyIfEnabled({
               title: 'Task Restored',
               body: `"${task.title}" is back in your active tasks`,
               tag: 'task-restore',
@@ -144,6 +163,7 @@ export const useStore = create<AppState>()(
         const now = Date.now();
         const state = get();
         const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
+        const notify = get().notifyIfEnabled;
 
         // 1. Calculate Duration
         let sessionDurationMs = 0;
@@ -225,10 +245,10 @@ export const useStore = create<AppState>()(
           triggerHaptic(HAPTIC_PATTERNS.BREAK_EARNED);
           const durationMin = Math.floor(sessionDurationMs / 60000);
           const breakMin = Math.floor(rewardMs / 60000);
-          showNotification(
+          notify(
             NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, true)
           ).catch(console.error);
-          showNotification(
+          notify(
             NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)
           ).catch(console.error);
 
@@ -271,7 +291,7 @@ export const useStore = create<AppState>()(
 
           // Device Feedback - No break, stay locked
           const durationMin = Math.floor(sessionDurationMs / 60000);
-          showNotification(
+          notify(
             NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
           ).catch(console.error);
 
@@ -321,7 +341,7 @@ export const useStore = create<AppState>()(
           triggerHaptic(HAPTIC_PATTERNS.SESSION_START);
           const activeTask = state.tasks.find(t => !t.completedAt);
           if (activeTask) {
-            showNotification(
+            get().notifyIfEnabled(
               NOTIFICATIONS.SESSION_START(activeTask.title)
             ).catch(console.error);
           }
@@ -420,7 +440,7 @@ export const useStore = create<AppState>()(
           // Notify 1 minute before break ends (only if user is NOT in the app)
           if (timeLeft > 0 && timeLeft <= 60000 && timeLeft > 59000) {
             if (!isVisible) {
-              showNotification(
+              get().notifyIfEnabled(
                 NOTIFICATIONS.BREAK_ENDING('1 minute')
               ).catch(console.error);
             }
@@ -431,7 +451,7 @@ export const useStore = create<AppState>()(
             // Break time is over
             if (isVisible) {
               // User is in the app - auto lock normally
-              showNotification(
+              get().notifyIfEnabled(
                 NOTIFICATIONS.BREAK_ENDED()
               ).catch(console.error);
               triggerHaptic(HAPTIC_PATTERNS.SESSION_START);
@@ -453,7 +473,7 @@ export const useStore = create<AppState>()(
               });
 
               // Send critical notification
-              showNotification(
+              get().notifyIfEnabled(
                 NOTIFICATIONS.BREACH_DETECTED()
               ).catch(console.error);
               triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
@@ -552,7 +572,7 @@ export const useStore = create<AppState>()(
 
           // Device Feedback - Breach Detected
           triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
-          showNotification(
+          get().notifyIfEnabled(
             NOTIFICATIONS.BREACH_DETECTED()
           ).catch(console.error);
 
@@ -650,6 +670,10 @@ export const useStore = create<AppState>()(
 
       setPickupDetectionEnabled: (enabled) => {
         set({ pickupDetectionEnabled: enabled });
+      },
+
+      setNotificationsEnabled: (enabled) => {
+        set({ notificationsEnabled: enabled });
       },
 
       // --- Task Chunking Actions ---
@@ -788,7 +812,7 @@ export const useStore = create<AppState>()(
               db.saveTasks(finalTasks).catch(console.error);
 
               // Show notification
-              showNotification({
+              get().notifyIfEnabled({
                 title: 'Task Complete!',
                 body: `All subtasks finished for "${parentTask.title}"`,
                 tag: 'task-auto-complete',

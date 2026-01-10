@@ -3,7 +3,7 @@ import { useStore } from '../../store';
 import { ShieldAlert, AlertTriangle, Shield } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { HoldButton } from '../ui/HoldButton';
-import { getStrictnessConfig } from '../../lib/strictness';
+import { getStrictnessConfig, getReturnToNormalEstimate } from '../../lib/strictness';
 import { useLocale } from '../../hooks/useLocale';
 
 const BreachScreen: React.FC = () => {
@@ -12,6 +12,8 @@ const BreachScreen: React.FC = () => {
 
   // Get strictness info
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
+  const { sessionsToNormal, focusMinutesToNormal } = getReturnToNormalEstimate(focusIntegrityLevel);
+  const sessionsLabel = sessionsToNormal === 1 ? t.strictness.session : t.strictness.sessions;
   const hasCooldown = cooldownEndTime && cooldownEndTime > Date.now();
 
   return (
@@ -66,6 +68,7 @@ const BreachScreen: React.FC = () => {
               <div className="text-[10px] text-amber-400/60 space-y-1 font-mono">
                 <p>• {t.breachScreen.minFocus}: {strictnessConfig.minFocusMinutes} {t.common.minutes}</p>
                 <p>• {t.breachScreen.rewardPercent}: {Math.round(strictnessConfig.rewardRatio * 100)}% {t.breachScreen.ofFocusTime}</p>
+                <p>• {t.strictness.backToNormal}: {sessionsToNormal} {sessionsLabel} (~{focusMinutesToNormal} {t.common.minutes})</p>
                 {hasCooldown && <p>• {t.dashboard.cooldownPeriod}: {strictnessConfig.cooldownMinutes} {t.common.minutes}</p>}
               </div>
               <p className="text-[10px] text-amber-500/80 mt-2 italic">

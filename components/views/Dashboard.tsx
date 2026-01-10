@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings } from 'lucide-react';
+import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
 import { SettingsMenu } from '../SettingsMenu';
 import { useLocale } from '../../hooks/useLocale';
-import { getStrictnessConfig, formatCooldownTime, getCooldownTimeRemaining } from '../../lib/strictness';
+import { getStrictnessConfig, formatCooldownTime, getCooldownTimeRemaining, getReturnToNormalEstimate } from '../../lib/strictness';
 import { InsightCard } from '../ui/InsightCard';
 import { WeeklyReviewModal } from '../ui/WeeklyReviewModal';
 import { CompletedTasksList } from '../ui/CompletedTasksList';
 import { formatWeekRange } from '../../lib/weeklyReview';
 import { createWeeklyReview } from '../../lib/weeklyReview';
+import { VoiceAssistant } from '../ui/VoiceAssistant';
+import { isSpeechRecognitionSupported } from '../../lib/voiceAssistant';
 import type { FocusInsight } from '../../types';
 
 const Dashboard: React.FC = () => {
@@ -52,10 +54,19 @@ const Dashboard: React.FC = () => {
   const [showStrictnessInfo, setShowStrictnessInfo] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingDuration, setEditingDuration] = useState('');
+  const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
 
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
+  const { sessionsToNormal, focusMinutesToNormal } = getReturnToNormalEstimate(focusIntegrityLevel);
+  const sessionsLabel = sessionsToNormal === 1 ? t.strictness.session : t.strictness.sessions;
   const isInCooldown = checkCooldownStatus();
+
+  // Check voice support on mount
+  useEffect(() => {
+    setVoiceSupported(isSpeechRecognitionSupported());
+  }, []);
 
   // Handle strictness notification animation sequence
   useEffect(() => {
@@ -126,6 +137,25 @@ const Dashboard: React.FC = () => {
     }
   };
 
+  const handleVoiceTaskCreated = (title: string, duration: number, subtasks?: string[]) => {
+    // Add the main task first
+    addTask(title, duration);
+
+    // If subtasks are provided, add them after a brief delay to ensure the parent task exists
+    if (subtasks && subtasks.length > 0) {
+      setTimeout(() => {
+        // Find the task we just created (most recent non-completed task)
+        const recentTask = tasks
+          .filter(t => !t.completedAt && !t.isSubtask)
+          .sort((a, b) => b.createdAt - a.createdAt)[0];
+
+        if (recentTask) {
+          generateSubtasks(recentTask.id, subtasks);
+        }
+      }, 100);
+    }
+  };
+
   const toggleSubtaskInput = (taskId: string) => {
     if (expandedTaskId === taskId) {
       setExpandedTaskId(null);
@@ -158,6 +188,13 @@ const Dashboard: React.FC = () => {
     <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full relative">
       <InstallPrompt />
       <SettingsMenu isOpen={showSettings} onClose={() => setShowSettings(false)} />
+
+      {/* Voice Assistant Modal */}
+      <VoiceAssistant
+        isOpen={showVoiceAssistant}
+        onClose={() => setShowVoiceAssistant(false)}
+        onTaskCreated={handleVoiceTaskCreated}
+      />
 
       {/* Insights Overlay */}
       <AnimatePresence>
@@ -244,6 +281,14 @@ const Dashboard: React.FC = () => {
                           <span className="text-zinc-500">{t.strictness.reward}</span>
                           <span className="text-zinc-300 font-mono">{Math.round(strictnessConfig.rewardRatio * 100)}%</span>
                         </div>
+                        {focusIntegrityLevel > 0 && (
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-zinc-500">{t.strictness.backToNormal}</span>
+                            <span className="text-zinc-300 font-mono">
+                              {sessionsToNormal} {sessionsLabel} (~{focusMinutesToNormal} {t.common.minutes})
+                            </span>
+                          </div>
+                        )}
                         {strictnessConfig.cooldownMinutes > 0 && (
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-zinc-500">{t.dashboard.cooldownPeriod}</span>
@@ -477,7 +522,8 @@ const Dashboard: React.FC = () => {
                   </p>
                   <p className="text-[10px] text-zinc-600 mt-2">
                     {t.strictness.minFocus}: {strictnessConfig.minFocusMinutes} min •
-                    {t.strictness.reward}: {Math.round(strictnessConfig.rewardRatio * 100)}%
+                    {t.strictness.reward}: {Math.round(strictnessConfig.rewardRatio * 100)}% •
+                    {t.strictness.backToNormal}: {sessionsToNormal} {sessionsLabel} (~{focusMinutesToNormal} {t.common.minutes})
                   </p>
                 </div>
               </div>
@@ -594,9 +640,16 @@ const Dashboard: React.FC = () => {
         )}
 
         {!isAdding && (
-          <Button variant="secondary" onClick={() => setIsAdding(true)}>
-            <Plus className="w-5 h-5" /> {activeTasks.length === 0 ? t.dashboard.addFirstTask : t.dashboard.addTask}
-          </Button>
+          <div className={voiceSupported ? "grid grid-cols-[1fr,auto] gap-2" : ""}>
+            <Button variant="secondary" onClick={() => setIsAdding(true)} className={voiceSupported ? "" : "w-full"}>
+              <Plus className="w-5 h-5" /> {activeTasks.length === 0 ? t.dashboard.addFirstTask : t.dashboard.addTask}
+            </Button>
+            {voiceSupported && (
+              <Button variant="secondary" onClick={() => setShowVoiceAssistant(true)} className="w-18 flex-shrink-0">
+                <Mic className="w-6 h-6 text-zinc-300" />
+              </Button>
+            )}
+          </div>
         )}
 
         {/* Recently Completed Tasks */}

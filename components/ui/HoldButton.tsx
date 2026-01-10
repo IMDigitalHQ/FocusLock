@@ -39,6 +39,7 @@ export const HoldButton: React.FC<HoldButtonProps> = ({
 
   const startHold = () => {
     if (disabled) return;
+    if (isHolding) return; // avoid double-start (e.g., touch + mouse)
     setIsHolding(true);
     requestRef.current = requestAnimationFrame(animate);
   };

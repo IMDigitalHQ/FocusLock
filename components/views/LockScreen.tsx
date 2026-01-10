@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../../store';
 import { Task } from '../../types';
 import { HoldButton } from '../ui/HoldButton';
@@ -47,6 +48,7 @@ const LockScreen: React.FC = () => {
 
   // Picture-in-Picture
   const pip = usePictureInPicture();
+  const prevPipOpenRef = useRef(false);
 
   // Phone Pickup Detection
   const [showPickupReminder, setShowPickupReminder] = useState(false);
@@ -99,13 +101,33 @@ const LockScreen: React.FC = () => {
           completed: !!st.completedAt
         }));
 
-        pip.updateContent(timeStr, activeTask.title, false, pipSubtasks.length > 0 ? pipSubtasks : undefined);
+        const thresholdMs = strictnessConfig.minFocusMinutes * 60 * 1000;
+        const hasBreak = elapsed >= thresholdMs;
+        const minutesToBreak = Math.max(0, Math.ceil((thresholdMs - elapsed) / 60000));
+        const breakLabel = hasBreak ? (t.lockScreen.breakTimeEarned || 'Break beschikbaar') : `${minutesToBreak}m tot break`;
+
+        pip.updateContent(
+          timeStr,
+          activeTask.title,
+          false,
+          pipSubtasks.length > 0 ? pipSubtasks : undefined,
+          breakLabel
+        );
       }
     };
     update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [currentSession, pip.isOpen, pip.updateContent, activeTask, subtasks]);
+  }, [currentSession, pip.isOpen, pip.updateContent, activeTask, subtasks, strictnessConfig.minFocusMinutes, t.lockScreen.breakTimeEarned]);
+
+  // When PiP sluit, herstel fullscreen (alleen in LOCKED modus)
+  useEffect(() => {
+    const wasOpen = prevPipOpenRef.current;
+    if (wasOpen && !pip.isOpen && currentSession) {
+      requestFullscreen().catch(err => console.warn('[LockScreen] Fullscreen re-request after PiP close failed:', err));
+    }
+    prevPipOpenRef.current = pip.isOpen;
+  }, [pip.isOpen, currentSession]);
 
   // Auto-request fullscreen when LockScreen mounts
   useEffect(() => {
@@ -259,7 +281,7 @@ const LockScreen: React.FC = () => {
   const passedTaskDuration = elapsedMs >= taskDurationMs;
 
   return (
-    <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative bg-zinc-950">
+    <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950">
       {/* Phone Pickup Reminder */}
       <PickupReminder
         visible={showPickupReminder}
@@ -273,121 +295,124 @@ const LockScreen: React.FC = () => {
       />
 
       {/* Music Controls Panel */}
-      <AnimatePresence>
-        {showMusicControls && (
-          <>
-            {/* Backdrop overlay */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowMusicControls(false)}
-              className="absolute inset-0 z-10"
-            />
+      {createPortal(
+        <AnimatePresence>
+          {showMusicControls && (
+            <>
+              {/* Backdrop overlay */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowMusicControls(false)}
+                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
+              />
 
-            {/* Music panel */}
-            <motion.div
-              initial={{ opacity: 0, y: -20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -20, scale: 0.95 }}
-              transition={{ duration: 0.2 }}
-              className="absolute top-20 left-6 w-72 bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4 z-20 shadow-2xl"
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Music className="w-4 h-4 text-zinc-400" />
-                  <span className="text-sm font-light text-zinc-300">{t?.music?.title || 'Focus Music'}</span>
-                </div>
-                <button
-                  onClick={toggleMusic}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
-                    ? 'bg-zinc-700 hover:bg-zinc-600'
-                    : 'bg-zinc-800 hover:bg-zinc-700'
-                    }`}
-                  aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
-                >
-                  {musicEnabled && isPlaying ? (
-                    <Volume2 className="w-4 h-4 text-zinc-300" />
-                  ) : (
-                    <VolumeX className="w-4 h-4 text-zinc-500" />
-                  )}
-                </button>
-              </div>
-
-              {/* Track Selection */}
-              {musicEnabled && (
-                <>
-                  <div className="space-y-2 mb-4">
-                    <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.selectTrack || 'Select Track'}</span>
-                    {tracks.map((track) => (
-                      <button
-                        key={track.id}
-                        onClick={() => changeTrack(track.id)}
-                        className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${selectedTrackId === track.id
-                          ? 'bg-zinc-700 text-zinc-200'
-                          : 'bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800'
-                          }`}
-                      >
-                        <div className="text-sm">{track.name}</div>
-                      </button>
-                    ))}
+              {/* Music panel */}
+              <motion.div
+                initial={{ opacity: 0, y: -20, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -20, scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-sm bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4 z-50 shadow-2xl"
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Music className="w-4 h-4 text-zinc-400" />
+                    <span className="text-sm font-light text-zinc-300">{t?.music?.title || 'Focus Music'}</span>
                   </div>
-
-                  {/* Volume Control */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.volume || 'Volume'}</span>
-                      <span className="text-xs text-zinc-600 font-mono">{musicVolume}%</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <VolumeX className="w-4 h-4 text-zinc-600 flex-shrink-0" />
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={musicVolume}
-                        onChange={handleVolumeChange}
-                        className="flex-1 h-1 bg-zinc-800 rounded-full appearance-none cursor-pointer
-                               [&::-webkit-slider-thumb]:appearance-none
-                               [&::-webkit-slider-thumb]:w-3
-                               [&::-webkit-slider-thumb]:h-3
-                               [&::-webkit-slider-thumb]:rounded-full
-                               [&::-webkit-slider-thumb]:bg-zinc-400
-                               [&::-webkit-slider-thumb]:cursor-pointer
-                               [&::-moz-range-thumb]:w-3
-                               [&::-moz-range-thumb]:h-3
-                               [&::-moz-range-thumb]:rounded-full
-                               [&::-moz-range-thumb]:bg-zinc-400
-                               [&::-moz-range-thumb]:border-0
-                               [&::-moz-range-thumb]:cursor-pointer"
-                      />
-                      <Volume2 className="w-4 h-4 text-zinc-600 flex-shrink-0" />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Enable music prompt */}
-              {!musicEnabled && (
-                <div className="text-center py-4">
-                  <p className="text-xs text-zinc-500 mb-3">{t?.music?.musicOff || 'Music is off'}</p>
                   <button
-                    onClick={() => setMusicEnabled(true)}
-                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg transition-colors"
+                    onClick={toggleMusic}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
+                      ? 'bg-zinc-700 hover:bg-zinc-600'
+                      : 'bg-zinc-800 hover:bg-zinc-700'
+                      }`}
+                    aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
                   >
-                    {t?.music?.enableMusic || 'Enable Music'}
+                    {musicEnabled && isPlaying ? (
+                      <Volume2 className="w-4 h-4 text-zinc-300" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 text-zinc-500" />
+                    )}
                   </button>
                 </div>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+
+                {/* Track Selection */}
+                {musicEnabled && (
+                  <>
+                    <div className="space-y-2 mb-4">
+                      <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.selectTrack || 'Select Track'}</span>
+                      {tracks.map((track) => (
+                        <button
+                          key={track.id}
+                          onClick={() => changeTrack(track.id)}
+                          className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${selectedTrackId === track.id
+                            ? 'bg-zinc-700 text-zinc-200'
+                            : 'bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800'
+                            }`}
+                        >
+                          <div className="text-sm">{track.name}</div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Volume Control */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.volume || 'Volume'}</span>
+                        <span className="text-xs text-zinc-600 font-mono">{musicVolume}%</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <VolumeX className="w-4 h-4 text-zinc-600 flex-shrink-0" />
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={musicVolume}
+                          onChange={handleVolumeChange}
+                          className="flex-1 h-1 bg-zinc-800 rounded-full appearance-none cursor-pointer
+                                 [&::-webkit-slider-thumb]:appearance-none
+                                 [&::-webkit-slider-thumb]:w-3
+                                 [&::-webkit-slider-thumb]:h-3
+                                 [&::-webkit-slider-thumb]:rounded-full
+                                 [&::-webkit-slider-thumb]:bg-zinc-400
+                                 [&::-webkit-slider-thumb]:cursor-pointer
+                                 [&::-moz-range-thumb]:w-3
+                                 [&::-moz-range-thumb]:h-3
+                                 [&::-moz-range-thumb]:rounded-full
+                                 [&::-moz-range-thumb]:bg-zinc-400
+                                 [&::-moz-range-thumb]:border-0
+                                 [&::-moz-range-thumb]:cursor-pointer"
+                        />
+                        <Volume2 className="w-4 h-4 text-zinc-600 flex-shrink-0" />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* Enable music prompt */}
+                {!musicEnabled && (
+                  <div className="text-center py-4">
+                    <p className="text-xs text-zinc-500 mb-3">{t?.music?.musicOff || 'Music is off'}</p>
+                    <button
+                      onClick={() => setMusicEnabled(true)}
+                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg transition-colors"
+                    >
+                      {t?.music?.enableMusic || 'Enable Music'}
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Top Status */}
-      <div className="flex justify-between items-center pt-4 z-10">
-        <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono">
+      <div className="flex flex-col gap-4 pt-4 z-10 md:flex-row md:justify-between md:items-center">
+        <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono justify-center md:justify-start">
           {!isShortTask && (
             <motion.div
               animate={{ opacity: [1, 0.5, 1] }}
@@ -401,7 +426,7 @@ const LockScreen: React.FC = () => {
             passedThreshold ? t.lockScreen.breakTimeEarned : t.lockScreen.focusModeActive
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 justify-center md:justify-end">
           {/* PiP Button */}
           {pip.isSupported && (
             <button

@@ -13,7 +13,7 @@ interface PiPState {
     isOpen: boolean;
     open: (contentElement: HTMLElement | null, onToggleSubtask?: (subtaskId: string) => void) => Promise<void>;
     close: () => void;
-    updateContent: (time: string, title: string, isBreak?: boolean, subtasks?: Subtask[]) => void;
+    updateContent: (time: string, title: string, isBreak?: boolean, subtasks?: Subtask[], breakLabel?: string) => void;
 }
 
 /**
@@ -50,13 +50,14 @@ export function usePictureInPicture(): PiPState {
     }, [cleanup]);
 
     // Update content in PiP window
-    const updateContent = useCallback((time: string, title: string, isBreak: boolean = false, subtasks?: Subtask[]) => {
+    const updateContent = useCallback((time: string, title: string, isBreak: boolean = false, subtasks?: Subtask[], breakLabel?: string) => {
         if (!pipWindowRef.current) return;
 
         const doc = pipWindowRef.current.document;
         const timeEl = doc.getElementById('pip-time');
         const titleEl = doc.getElementById('pip-title');
         const statusEl = doc.getElementById('pip-status');
+        const breakEl = doc.getElementById('pip-break');
         const subtasksEl = doc.getElementById('pip-subtasks');
 
         if (timeEl) timeEl.textContent = time;
@@ -64,6 +65,9 @@ export function usePictureInPicture(): PiPState {
         if (statusEl) {
             statusEl.textContent = isBreak ? 'Break Time' : 'Focus Session';
             statusEl.style.color = isBreak ? '#10b981' : '#f59e0b';
+        }
+        if (breakEl) {
+            breakEl.textContent = breakLabel ?? '';
         }
 
         // Update subtasks if provided
@@ -122,6 +126,9 @@ export function usePictureInPicture(): PiPState {
             close();
         }
 
+        // Flag as active before requesting window to avoid integrity false positives
+        setPiPActive(true);
+
         try {
             // Request a new PiP window with larger height for subtasks
             const pipWindow = await window.documentPictureInPicture.requestWindow({
@@ -131,7 +138,6 @@ export function usePictureInPicture(): PiPState {
 
             pipWindowRef.current = pipWindow;
             setIsOpen(true);
-            setPiPActive(true); // Notify integrity system to skip breach detection
 
             // Copy styles to PiP window
             const styleSheets = [...document.styleSheets];
@@ -200,6 +206,10 @@ export function usePictureInPicture(): PiPState {
           max-width: 340px;
           margin: 0 auto;
         }
+                .pip-break {
+                    font-size: 11px;
+                    color: #a1a1aa;
+                }
         .pip-subtasks {
           margin-top: 16px;
           text-align: left;
@@ -273,6 +283,7 @@ export function usePictureInPicture(): PiPState {
         <div id="pip-status" class="pip-status">Focus Session</div>
         <div id="pip-time" class="pip-time">00:00</div>
         <div id="pip-title" class="pip-title">Focus Lock</div>
+                <div id="pip-break" class="pip-break"></div>
         <div id="pip-subtasks" class="pip-subtasks"></div>
       `;
             pipWindow.document.body.appendChild(container);
