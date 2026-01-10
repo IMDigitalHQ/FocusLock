@@ -36,14 +36,11 @@ export const useTheme = create<ThemeState>()(
 );
 
 // Keep resolved theme synchronized for any theme changes (including hydration)
-useTheme.subscribe(
-  (state) => state.theme,
-  (theme) => {
-    const resolved = resolveTheme(theme);
-    document.documentElement.setAttribute('data-theme', resolved);
-    useTheme.setState({ resolvedTheme: resolved });
-  }
-);
+useTheme.subscribe((state) => {
+  const resolved = resolveTheme(state.theme);
+  document.documentElement.setAttribute('data-theme', resolved);
+  useTheme.setState({ resolvedTheme: resolved });
+});
 
 // Listen for system theme changes when user preference is set to system
 if (typeof window !== 'undefined' && window.matchMedia) {

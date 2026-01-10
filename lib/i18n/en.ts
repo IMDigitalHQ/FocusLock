@@ -10,6 +10,7 @@ export const en = {
     language: 'Language',
     lightMode: 'Light',
     darkMode: 'Dark',
+    systemMode: 'System',
     wakeLock: 'Screen Wake Lock',
     wakeLockDescription: 'Keep screen awake during focus sessions',
     notificationsTitle: 'Notifications',
@@ -204,6 +205,7 @@ export const en = {
     musicControls: 'Music controls',
   },
   update: {
+    label: 'Update available',
     newVersionAvailable: 'New version available!',
     updateMessage: 'Update now to get the latest features and improvements',
     later: 'Later',

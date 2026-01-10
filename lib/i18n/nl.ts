@@ -12,6 +12,7 @@ export const nl: Translation = {
     language: 'Taal',
     lightMode: 'Licht',
     darkMode: 'Donker',
+    systemMode: 'Systeem',
     wakeLock: 'Scherm Actief Houden',
     wakeLockDescription: 'Houd scherm wakker tijdens focussessies',
     notificationsTitle: 'Meldingen',
@@ -206,6 +207,7 @@ export const nl: Translation = {
     musicControls: 'Muziekbediening',
   },
   update: {
+    label: 'Update beschikbaar',
     newVersionAvailable: 'Nieuwe versie beschikbaar!',
     updateMessage: 'Update nu om de nieuwste functies en verbeteringen te krijgen',
     later: 'Later',
