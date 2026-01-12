@@ -143,10 +143,12 @@ This creates accountability for attempting to bypass the lock.
    - Consistent styling
    - Accessible states
 
-2. **HoldButton** (`components/ui/HoldButton.tsx`)
-   - Hold-to-confirm interactions
-   - Progress circle animation
+2. **SliderButton** (`components/ui/SliderButton.tsx`)
+   - Slide-to-confirm interactions
+   - Animated chevron indicator
+   - Progress fill animation
    - Prevents accidental actions
+   - More intuitive than hold-to-confirm
 
 3. **InstallPrompt** (`components/ui/InstallPrompt.tsx`)
    - PWA install banner
@@ -360,6 +362,78 @@ The goal is to be a **tool for self-discipline**, not a warden. The friction is 
 
 ---
 
+## Internationalization (i18n)
+
+The app supports **bilingual operation** with English and Dutch translations:
+
+### Translation System
+
+Located in `lib/i18n/`:
+- `en.ts` - English translations
+- `nl.ts` - Dutch translations
+- `index.ts` - Translation loader and language switching logic
+
+### Translation Structure
+
+```typescript
+interface Translations {
+  // Organized by feature/screen
+  dashboard: { ... },
+  lockScreen: { ... },
+  unlockScreen: { ... },
+  emergency: { ... },
+  breach: { ... },
+  insights: { ... },
+  settings: { ... },
+  // etc.
+}
+```
+
+### **CRITICAL REQUIREMENT: Always Add Translations**
+
+**When adding ANY new user-facing text:**
+
+1. ✅ **NEVER hardcode English strings in components**
+2. ✅ **ALWAYS add the string to BOTH `en.ts` AND `nl.ts`**
+3. ✅ **Use the `t()` function from the i18n hook**
+4. ✅ **Group translations logically by feature/screen**
+
+**Example:**
+
+```typescript
+// ❌ WRONG - Hardcoded string
+<Button>Save Settings</Button>
+
+// ✅ CORRECT - Using translation
+<Button>{t('settings.saveButton')}</Button>
+
+// Then add to BOTH translation files:
+// lib/i18n/en.ts
+settings: {
+  saveButton: 'Save Settings',
+}
+
+// lib/i18n/nl.ts
+settings: {
+  saveButton: 'Instellingen opslaan',
+}
+```
+
+### Language Detection
+
+- Respects browser language (`navigator.language`)
+- Defaults to English if unsupported language
+- User can manually switch in settings
+- Preference persisted in localStorage
+
+### Translation Best Practices
+
+1. **Keep keys semantic** - Use feature.context.element pattern
+2. **No HTML in translations** - Use React components for formatting
+3. **Support pluralization** - Add separate keys for singular/plural when needed
+4. **Context matters** - "Cancel" in a form vs "Cancel session" are different
+5. **Test both languages** - Ensure UI doesn't break with longer Dutch strings
+
 ## Integration Notes for Claude
 
 When working on this project:
@@ -372,6 +446,7 @@ When working on this project:
 6. **TypeScript strictness** - No `any` types allowed
 7. **Mobile-first** - Test responsive behavior
 8. **Accessibility matters** - Add ARIA labels, keyboard navigation
+9. **🌍 ALWAYS translate new text** - Add to BOTH `en.ts` AND `nl.ts`, never hardcode strings
 
 ## Questions to Consider
 

@@ -1,13 +1,13 @@
 import React from 'react';
 import { useStore } from '../../store';
-import { ShieldAlert, AlertTriangle, Shield } from 'lucide-react';
+import { ShieldAlert, Shield, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { HoldButton } from '../ui/HoldButton';
 import { getStrictnessConfig, getReturnToNormalEstimate } from '../../lib/strictness';
 import { useLocale } from '../../hooks/useLocale';
 
 const BreachScreen: React.FC = () => {
-  const { acknowledgeBreach, focusIntegrityLevel, cooldownEndTime } = useStore();
+  const { acknowledgeBreach, focusIntegrityLevel, cooldownEndTime, streaks } = useStore();
   const { t } = useLocale();
 
   // Get strictness info
@@ -39,15 +39,30 @@ const BreachScreen: React.FC = () => {
           </p>
         </div>
 
-        <div className="w-full bg-red-950/30 border border-red-900/50 p-4 rounded-xl flex items-start gap-3 text-left">
-          <AlertTriangle className="text-red-500 shrink-0 mt-0.5" size={16} />
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-red-400 uppercase tracking-wide">{t.breachScreen.important}</p>
-            <p className="text-xs text-red-200/70">
-              {t.breachScreen.tip}
-            </p>
-          </div>
-        </div>
+        {/* Clean Streak Lost */}
+        {streaks.currentCleanStreak > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="w-full bg-zinc-900/40 border border-zinc-800/50 p-4 rounded-xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                  <Zap className="w-4 h-4 text-blue-500" />
+                </div>
+                <span className="text-sm text-zinc-300">{t.streaks.cleanSessionStreak}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl font-light tabular-nums text-red-400 line-through opacity-50">
+                  {streaks.currentCleanStreak}
+                </span>
+                <span className="text-2xl font-light tabular-nums text-zinc-500">→ 0</span>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Strictness Update Notification */}
         {focusIntegrityLevel > 0 && (

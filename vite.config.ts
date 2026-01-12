@@ -26,18 +26,29 @@ export default defineConfig({
       compress: {
         drop_console: true,
         drop_debugger: true,
+        pure_funcs: ['console.log', 'console.info'],
+        passes: 2, // Extra optimization pass
       },
     },
     rollupOptions: {
       output: {
         manualChunks: {
+          // Core dependencies (always needed)
           'vendor': ['react', 'react-dom'],
           'state': ['zustand'],
           'animations': ['framer-motion'],
           'icons': ['lucide-react'],
+          'peer': ['peerjs', 'uuid'], // Focus Rooms (actively used)
+
+          // AI libraries (lazy-loaded via dynamic import)
+          // These will ONLY be loaded when user opens Voice Assistant or uses AI Coach
+          'ai-transformers': ['@huggingface/transformers'],
+          'ai-llm': ['@mlc-ai/web-llm'],
         },
       },
     },
+    // Warn at 500KB (not 2MB!)
+    chunkSizeWarningLimit: 500,
   },
   optimizeDeps: {
     include: ['react', 'react-dom', 'zustand', 'framer-motion', 'lucide-react'],

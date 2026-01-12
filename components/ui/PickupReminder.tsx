@@ -6,13 +6,14 @@ import { useLocale } from '../../hooks/useLocale';
 interface PickupReminderProps {
     visible: boolean;
     onDismiss?: () => void;
+    isFlat?: boolean; // Dismiss when phone is put back down
 }
 
 /**
  * Gentle, non-intrusive overlay shown when phone pickup is detected
  * Auto-dismisses after 3 seconds
  */
-export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismiss }) => {
+export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismiss, isFlat }) => {
     const { t } = useLocale();
     const [show, setShow] = useState(false);
 
@@ -20,15 +21,23 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismi
         if (visible) {
             setShow(true);
 
-            // Auto-dismiss after 3 seconds
+            // Auto-dismiss after 2 seconds (faster)
             const timer = setTimeout(() => {
                 setShow(false);
                 onDismiss?.();
-            }, 3000);
+            }, 2000);
 
             return () => clearTimeout(timer);
         }
     }, [visible, onDismiss]);
+
+    // Dismiss immediately when phone goes back to flat
+    useEffect(() => {
+        if (show && isFlat) {
+            setShow(false);
+            onDismiss?.();
+        }
+    }, [isFlat, show, onDismiss]);
 
     return (
         <AnimatePresence>

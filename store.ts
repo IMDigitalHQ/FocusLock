@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { AppMode, AppState, Task, FocusSession } from './types';
+import { AppMode, AppState, Task, FocusSession, CoachState } from './types';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from './lib/db';
 import {
@@ -23,14 +23,98 @@ import {
   calculateCooldownEndTime,
 } from './lib/strictness';
 import { generateInsights, shouldShowInsights, getTimeOfDay } from './lib/focusPatterns';
-import { shouldShowWeeklyReview, createWeeklyReview } from './lib/weeklyReview';
 import { calculateSuggestedDuration, adjustForRecentPerformance } from './lib/dynamicFocusLength';
 import { backgroundMusic } from './lib/backgroundMusic';
-import { WeeklyReviewNote, FocusInsight, ThoughtDump } from './types';
+import { focusCoach } from './lib/focusCoach';
+import { focusRoomService } from './lib/focusRooms';
+import { FocusInsight, ThoughtDump } from './types';
 
 const MIN_FOCUS_FOR_REWARD_MS = 15 * 60 * 1000; // 15 minutes
 const REWARD_RATIO = 0.3; // 30%
 const MAX_REWARD_MS = 20 * 60 * 1000; // 20 minutes max
+
+/**
+ * Helper: Get today's date in YYYY-MM-DD format
+ */
+const getTodayDate = (): string => {
+  const now = new Date();
+  return now.toISOString().split('T')[0];
+};
+
+/**
+ * Helper: Calculate days between two dates
+ */
+const getDaysDifference = (date1: string, date2: string): number => {
+  const d1 = new Date(date1);
+  const d2 = new Date(date2);
+  const diffTime = Math.abs(d2.getTime() - d1.getTime());
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+};
+
+/**
+ * Helper: Update daily streak based on session completion
+ */
+const updateDailyStreak = (currentStreaks: any): any => {
+  const today = getTodayDate();
+  const lastDate = currentStreaks.lastSessionDate;
+
+  if (!lastDate) {
+    // First ever session
+    return {
+      ...currentStreaks,
+      currentDailyStreak: 1,
+      longestDailyStreak: Math.max(1, currentStreaks.longestDailyStreak),
+      lastSessionDate: today,
+    };
+  }
+
+  if (lastDate === today) {
+    // Already logged a session today, no change to streak
+    return currentStreaks;
+  }
+
+  const daysDiff = getDaysDifference(lastDate, today);
+
+  if (daysDiff === 1) {
+    // Consecutive day - increment streak
+    const newStreak = currentStreaks.currentDailyStreak + 1;
+    return {
+      ...currentStreaks,
+      currentDailyStreak: newStreak,
+      longestDailyStreak: Math.max(newStreak, currentStreaks.longestDailyStreak),
+      lastSessionDate: today,
+    };
+  } else {
+    // Missed days - reset streak to 1
+    return {
+      ...currentStreaks,
+      currentDailyStreak: 1,
+      lastSessionDate: today,
+    };
+  }
+};
+
+/**
+ * Helper: Increment clean session streak
+ */
+const incrementCleanStreak = (currentStreaks: any): any => {
+  const newCleanStreak = currentStreaks.currentCleanStreak + 1;
+  return {
+    ...currentStreaks,
+    currentCleanStreak: newCleanStreak,
+    longestCleanStreak: Math.max(newCleanStreak, currentStreaks.longestCleanStreak),
+  };
+};
+
+/**
+ * Helper: Reset clean session streak to 0
+ */
+const resetCleanStreak = (currentStreaks: any): any => {
+  return {
+    ...currentStreaks,
+    currentCleanStreak: 0,
+  };
+};
 
 /**
  * Enhanced store with IndexedDB persistence
@@ -59,6 +143,7 @@ export const useStore = create<AppState>()(
       tasks: [],
       sessions: [],
       currentSessionId: null,
+      currentTaskId: null,
       unlockEndTime: null,
       lastFocusDuration: null,
       wakeLockEnabled: true, // Default: enabled
@@ -76,10 +161,6 @@ export const useStore = create<AppState>()(
       pickupDetectionEnabled: false, // Disabled by default
       notificationsEnabled: false, // Disabled by default - user must grant permission
 
-      // Weekly Review
-      lastWeeklyReviewDate: null,
-      weeklyReviewNotes: [],
-
       // Focus Patterns
       dismissedInsights: [],
       lastInsightShownDate: null,
@@ -89,6 +170,24 @@ export const useStore = create<AppState>()(
 
       // Capture & Release (Thought Dump)
       thoughtDumps: [],
+
+      // Focus Coach
+      coachState: {
+        lastCoachMessageTime: null,
+        coachMessagesToday: 0,
+        lastCoachResetDate: null,
+        sessionCoachShown: false,
+      },
+      currentCoachMessage: null,
+
+      // Streaks
+      streaks: {
+        currentDailyStreak: 0,
+        longestDailyStreak: 0,
+        lastSessionDate: null,
+        currentCleanStreak: 0,
+        longestCleanStreak: 0,
+      },
 
       addTask: (title, duration) => {
         const newTask: Task = {
@@ -225,7 +324,16 @@ export const useStore = create<AppState>()(
           }
         }
 
-        // 9. Determine Next State
+        // 9. Update Streaks (only for successful sessions)
+        let updatedStreaks = state.streaks;
+        if (wasSuccessful) {
+          // Update daily streak
+          updatedStreaks = updateDailyStreak(updatedStreaks);
+          // Increment clean session streak
+          updatedStreaks = incrementCleanStreak(updatedStreaks);
+        }
+
+        // 10. Determine Next State
         if (rewardMs > 0) {
           // Earned a break
           const newState = {
@@ -237,6 +345,7 @@ export const useStore = create<AppState>()(
             currentSessionId: null,
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: newConsecutiveSuccesses,
+            streaks: updatedStreaks,
           };
 
           set(newState);
@@ -266,6 +375,12 @@ export const useStore = create<AppState>()(
             focusIntegrityLevel: newState.focusIntegrityLevel,
             consecutiveSuccesses: newState.consecutiveSuccesses,
           }).catch(console.error);
+
+          // Update focus room if in a room
+          if (focusRoomService.isInRoom()) {
+            const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+            focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime);
+          }
         } else {
           // No break earned (too short), keep locked, start new tracking session immediately.
           const newSessionId = uuidv4();
@@ -285,6 +400,7 @@ export const useStore = create<AppState>()(
             lastFocusDuration: sessionDurationMs,
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: newConsecutiveSuccesses,
+            streaks: updatedStreaks,
           };
 
           set(newState);
@@ -305,6 +421,12 @@ export const useStore = create<AppState>()(
             focusIntegrityLevel: newState.focusIntegrityLevel,
             consecutiveSuccesses: newState.consecutiveSuccesses,
           }).catch(console.error);
+
+          // Update focus room if in a room - still locked, new session started
+          if (focusRoomService.isInRoom()) {
+            const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+            focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null);
+          }
         }
       },
 
@@ -327,10 +449,14 @@ export const useStore = create<AppState>()(
           integrityLevelAtStart: state.focusIntegrityLevel,
         };
 
+        // Find first incomplete task (exclude subtasks)
+        const firstTask = state.tasks.find(t => !t.completedAt && !t.isSubtask);
+
         set(() => {
           const newState = {
             mode: AppMode.LOCKED,
             currentSessionId: sessionId,
+            currentTaskId: firstTask?.id || null,
             sessions: [...state.sessions, newSession],
           };
 
@@ -339,10 +465,9 @@ export const useStore = create<AppState>()(
 
           // Device Feedback - Session Start
           triggerHaptic(HAPTIC_PATTERNS.SESSION_START);
-          const activeTask = state.tasks.find(t => !t.completedAt);
-          if (activeTask) {
+          if (firstTask) {
             get().notifyIfEnabled(
-              NOTIFICATIONS.SESSION_START(activeTask.title)
+              NOTIFICATIONS.SESSION_START(firstTask.title)
             ).catch(console.error);
           }
 
@@ -351,7 +476,13 @@ export const useStore = create<AppState>()(
           db.saveAppState({
             mode: newState.mode,
             currentSessionId: newState.currentSessionId,
+            currentTaskId: newState.currentTaskId,
           }).catch(console.error);
+
+          // Update focus room if in a room
+          if (focusRoomService.isInRoom()) {
+            focusRoomService.updateFocusState(true, newSession.startTime, 0, null);
+          }
 
           return newState;
         });
@@ -401,6 +532,9 @@ export const useStore = create<AppState>()(
           const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
           const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
 
+          // Reset clean session streak (breach breaks the streak)
+          const updatedStreaks = resetCleanStreak(state.streaks);
+
           // Set state to BREACHED
           set({
             mode: AppMode.BREACHED,
@@ -408,6 +542,7 @@ export const useStore = create<AppState>()(
             consecutiveSuccesses: 0,
             cooldownEndTime,
             lastBreachTime: now,
+            streaks: updatedStreaks,
           });
 
           // Save updated sessions to database
@@ -417,6 +552,7 @@ export const useStore = create<AppState>()(
             consecutiveSuccesses: 0,
             cooldownEndTime,
             lastBreachTime: now,
+            streaks: updatedStreaks,
           }).catch(console.error);
 
           // Device Feedback - Breach Detected
@@ -459,6 +595,7 @@ export const useStore = create<AppState>()(
           sessions: updatedSessions,
           mode: AppMode.IDLE,
           currentSessionId: null,
+          currentTaskId: null,
           unlockEndTime: null,
           focusIntegrityLevel: newIntegrityLevel,
           consecutiveSuccesses: 0, // Reset on failure
@@ -475,6 +612,7 @@ export const useStore = create<AppState>()(
         db.saveAppState({
           mode: newState.mode,
           currentSessionId: newState.currentSessionId,
+          currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
           focusIntegrityLevel: newState.focusIntegrityLevel,
           consecutiveSuccesses: newState.consecutiveSuccesses,
@@ -514,6 +652,9 @@ export const useStore = create<AppState>()(
               const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
               const newCooldownEndTime = calculateCooldownEndTime(strictnessConfig);
 
+              // Reset clean session streak (breach breaks the streak)
+              const updatedStreaks = resetCleanStreak(get().streaks);
+
               set({
                 mode: AppMode.BREACHED,
                 currentSessionId: null,
@@ -522,6 +663,7 @@ export const useStore = create<AppState>()(
                 consecutiveSuccesses: 0,
                 cooldownEndTime: newCooldownEndTime,
                 lastBreachTime: now,
+                streaks: updatedStreaks,
               });
 
               // Send critical notification
@@ -539,6 +681,7 @@ export const useStore = create<AppState>()(
                 consecutiveSuccesses: 0,
                 cooldownEndTime: newCooldownEndTime,
                 lastBreachTime: now,
+                streaks: updatedStreaks,
               }).catch(console.error);
 
               // Cleanup device features
@@ -561,6 +704,7 @@ export const useStore = create<AppState>()(
         const newState = {
           mode: AppMode.IDLE,
           currentSessionId: null,
+          currentTaskId: null,
           unlockEndTime: null
         };
 
@@ -572,6 +716,7 @@ export const useStore = create<AppState>()(
         db.saveAppState({
           mode: newState.mode,
           currentSessionId: newState.currentSessionId,
+          currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
         }).catch(console.error);
       },
@@ -603,6 +748,7 @@ export const useStore = create<AppState>()(
               sessions: dbSessions.length > 0 ? dbSessions : current.sessions,
             }));
           }
+
         }).catch(console.error);
 
         // If the app loads and the state is LOCKED or EMERGENCY, it means the user
@@ -614,12 +760,16 @@ export const useStore = create<AppState>()(
           const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
           const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
 
+          // Reset clean session streak (breach breaks the streak)
+          const updatedStreaks = resetCleanStreak(state.streaks);
+
           set({
             mode: AppMode.BREACHED,
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: 0,
             cooldownEndTime,
             lastBreachTime: Date.now(),
+            streaks: updatedStreaks,
           });
 
           // Device Feedback - Breach Detected
@@ -634,6 +784,7 @@ export const useStore = create<AppState>()(
             consecutiveSuccesses: 0,
             cooldownEndTime,
             lastBreachTime: Date.now(),
+            streaks: updatedStreaks,
           }).catch(console.error);
         }
       },
@@ -643,6 +794,7 @@ export const useStore = create<AppState>()(
         const newState = {
           mode: AppMode.IDLE,
           currentSessionId: null,
+          currentTaskId: null,
           unlockEndTime: null
         };
 
@@ -650,6 +802,7 @@ export const useStore = create<AppState>()(
         db.saveAppState({
           mode: newState.mode,
           currentSessionId: newState.currentSessionId,
+          currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
         }).catch(console.error);
       },
@@ -886,21 +1039,42 @@ export const useStore = create<AppState>()(
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
       },
 
-      // --- Weekly Review Actions ---
+      // --- Task Switching (during focus session) ---
 
-      saveWeeklyReview: (note) => {
-        set((state) => ({
-          weeklyReviewNotes: [...state.weeklyReviewNotes, note],
-          lastWeeklyReviewDate: Date.now(),
-        }));
+      switchTask: (newTaskId) => {
+        const state = get();
+
+        // Can only switch tasks during LOCKED mode
+        if (state.mode !== AppMode.LOCKED) {
+          console.warn('[Store] Cannot switch task: not in LOCKED mode');
+          return;
+        }
+
+        const newTask = state.tasks.find((t) => t.id === newTaskId);
+
+        // Validate new task exists, is not completed, and is not a subtask
+        if (!newTask || newTask.completedAt || newTask.isSubtask) {
+          console.warn('[Store] Cannot switch to invalid, completed, or subtask');
+          return;
+        }
+
+        // Update currentTaskId - the timer keeps running!
+        set({ currentTaskId: newTaskId });
+
+        console.log('[Store] Task switched to:', newTask.title);
+
+        // Provide haptic feedback
+        triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
+
+        // Show notification
+        get().notifyIfEnabled({
+          title: 'Task Switched',
+          body: `Now focusing on: ${newTask.title}`,
+          tag: 'task-switch',
+        }).catch(console.error);
 
         // Persist to IndexedDB
-        db.saveWeeklyReview(note).catch(console.error);
-      },
-
-      shouldShowWeeklyReview: () => {
-        const state = get();
-        return shouldShowWeeklyReview(state.lastWeeklyReviewDate);
+        db.saveAppState({ currentTaskId: newTaskId }).catch(console.error);
       },
 
       // --- Focus Patterns Actions ---
@@ -982,6 +1156,101 @@ export const useStore = create<AppState>()(
         const targetSession = sessionId || state.currentSessionId;
         if (!targetSession) return [];
         return state.thoughtDumps.filter((t) => t.sessionId === targetSession);
+      },
+
+      // --- Focus Coach Actions ---
+
+      showCoachMessage: async (moment) => {
+        const state = get();
+        const today = new Date().toISOString().split('T')[0];
+
+        // Reset daily counter if new day
+        let coachState = { ...state.coachState };
+        if (coachState.lastCoachResetDate !== today) {
+          coachState = {
+            ...coachState,
+            coachMessagesToday: 0,
+            lastCoachResetDate: today,
+          };
+        }
+
+        // Check cooldowns
+        if (!focusCoach.canShowMessage(coachState)) {
+          return;
+        }
+
+        // Get current session
+        const currentSession = state.sessions.find((s) => s.id === state.currentSessionId);
+        const currentDurationMs = currentSession
+          ? Date.now() - currentSession.startTime
+          : 0;
+
+        // Get active task duration estimate
+        const activeTask = state.tasks.find((t) => !t.completedAt);
+        const estimatedDurationMs = activeTask
+          ? activeTask.durationMinutes * 60 * 1000
+          : 25 * 60 * 1000; // Default 25 min
+
+        // Check if user had a breach recently (in last 24 hours)
+        const hadRecentBreach = state.lastBreachTime
+          ? Date.now() - state.lastBreachTime < 24 * 60 * 60 * 1000
+          : false;
+
+        // Build context
+        const context = focusCoach.buildContext(
+          currentSession || null,
+          state.sessions,
+          currentDurationMs,
+          estimatedDurationMs,
+          state.consecutiveSuccesses,
+          hadRecentBreach
+        );
+
+        // Get user's language preference from locale store
+        let language: 'en' | 'nl' = 'nl';
+        try {
+          const localeData = localStorage.getItem('focus-lock-locale');
+          if (localeData) {
+            const parsed = JSON.parse(localeData);
+            if (parsed?.state?.locale === 'en') {
+              language = 'en';
+            }
+          }
+        } catch {
+          // Ignore parse errors, default to nl
+        }
+
+        // Get coach message
+        const result = await focusCoach.getMessage(moment, context, coachState, language);
+
+        if (result) {
+          // Update coach state
+          set({
+            currentCoachMessage: result.message,
+            coachState: {
+              ...coachState,
+              lastCoachMessageTime: Date.now(),
+              coachMessagesToday: coachState.coachMessagesToday + 1,
+              sessionCoachShown: true,
+            },
+          });
+
+          console.log('[FocusCoach] Showing message:', result.message, 'Rule:', result.ruleId);
+        }
+      },
+
+      dismissCoachMessage: () => {
+        set({ currentCoachMessage: null });
+      },
+
+      resetSessionCoach: () => {
+        set((state) => ({
+          coachState: {
+            ...state.coachState,
+            sessionCoachShown: false,
+          },
+          currentCoachMessage: null,
+        }));
       },
     }),
     {

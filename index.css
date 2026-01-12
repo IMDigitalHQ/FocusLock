@@ -225,3 +225,63 @@ body {
     background: var(--accent);
   }
 }
+
+/* Focus Coach Message - Typewriter style */
+.coach-message {
+  padding: 1rem 0;
+  margin-bottom: 0.75rem;
+  cursor: pointer;
+}
+
+.coach-message-text {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--text-secondary, #a1a1aa);
+  line-height: 1.6;
+}
+
+.coach-cursor {
+  color: var(--text-tertiary, #71717a);
+  animation: blink 0.8s infinite;
+  margin-left: 1px;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.coach-message-enter {
+  animation: coachFadeIn 0.3s ease-out forwards;
+}
+
+.coach-message-exit {
+  animation: coachFadeOut 0.3s ease-out forwards;
+}
+
+@keyframes coachFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes coachFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+:root[data-theme='light'] .coach-message-text {
+  color: var(--text-secondary, #52525b);
+}
+
+:root[data-theme='light'] .coach-cursor {
+  color: var(--text-tertiary, #71717a);
+}

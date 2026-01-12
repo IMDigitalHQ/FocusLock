@@ -140,11 +140,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
 
             {/* Modal */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }}
+              initial={{ opacity: 0, scale: 0.96, x: '-50%', y: '-50%' }}
               animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
-              exit={{ opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }}
-              transition={{ duration: 0.2 }}
-              className="fixed rounded-xl shadow-2xl z-[120] overflow-hidden flex flex-col"
+              exit={{ opacity: 0, scale: 0.96, x: '-50%', y: '-50%' }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed rounded-3xl shadow-2xl z-[120] overflow-hidden flex flex-col"
               style={{
                 backgroundColor: 'var(--bg-primary)',
                 border: '1px solid var(--border-primary)',
@@ -152,104 +152,108 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 left: '50%',
                 transform: 'translate(-50%, -50%)',
                 width: '90vw',
-                maxWidth: '480px',
-                maxHeight: '90vh',
+                maxWidth: '420px',
+                maxHeight: '85vh',
               }}
             >
               {/* Header */}
               <div
-                className="flex items-center justify-between p-4 md:p-6 border-b flex-shrink-0"
+                className="flex items-center justify-between px-6 py-5 border-b flex-shrink-0"
                 style={{
-                  borderColor: 'var(--border-primary)',
+                  borderColor: 'var(--border-secondary)',
                 }}
               >
                 <h2
-                  className="text-base md:text-lg font-semibold"
+                  className="text-2xl font-light tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {t.settings.title}
                 </h2>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="p-2 rounded-lg transition-colors flex-shrink-0"
+                  className="p-2.5 rounded-xl transition-all flex-shrink-0 hover:scale-105 active:scale-95"
                   style={{
                     color: 'var(--text-secondary)',
+                    backgroundColor: 'var(--bg-secondary)',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
+                    e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)';
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
+                    e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
                   }}
                   aria-label="Close settings"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
               {/* Content - Scrollable */}
-              <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 md:space-y-6">
+              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-8">
                 {/* Theme Section */}
                 <div>
                   <h3
-                    className="text-xs md:text-sm font-medium mb-3"
-                    style={{ color: 'var(--text-secondary)' }}
+                    className="text-xs font-semibold uppercase tracking-widest mb-4"
+                    style={{ color: 'var(--text-tertiary)' }}
                   >
                     {t.settings.theme}
                   </h3>
-                  <div className="grid grid-cols-3 gap-2 md:gap-3">
+                  <div className="grid grid-cols-3 gap-3">
                     {/* Light Mode Button */}
                     <button
                       onClick={() => setTheme('light')}
-                      className="flex flex-col items-center justify-center gap-2 p-2 md:p-3 rounded-lg border transition-all"
+                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
                       style={{
                         backgroundColor:
                           theme === 'light' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
                         borderColor:
-                          theme === 'light' ? 'var(--accent)' : 'var(--border-secondary)',
+                          theme === 'light' ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: theme === 'light' ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="Light mode"
                       title="Light mode"
                     >
-                      <Sun size={18} />
-                      <span className="text-xs md:text-sm font-medium hidden sm:inline">{t.settings.lightMode}</span>
+                      <Sun size={20} strokeWidth={1.5} />
+                      <span className="text-xs font-medium">{t.settings.lightMode}</span>
                     </button>
 
                     {/* Dark Mode Button */}
                     <button
                       onClick={() => setTheme('dark')}
-                      className="flex flex-col items-center justify-center gap-2 p-2 md:p-3 rounded-lg border transition-all"
+                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
                       style={{
                         backgroundColor:
                           theme === 'dark' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
                         borderColor:
-                          theme === 'dark' ? 'var(--accent)' : 'var(--border-secondary)',
+                          theme === 'dark' ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: theme === 'dark' ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="Dark mode"
                       title="Dark mode"
                     >
-                      <Moon size={18} />
-                      <span className="text-xs md:text-sm font-medium hidden sm:inline">{t.settings.darkMode}</span>
+                      <Moon size={20} strokeWidth={1.5} />
+                      <span className="text-xs font-medium">{t.settings.darkMode}</span>
                     </button>
 
                     {/* System Mode Button */}
                     <button
                       onClick={() => setTheme('system')}
-                      className="flex flex-col items-center justify-center gap-2 p-2 md:p-3 rounded-lg border transition-all"
+                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
                       style={{
                         backgroundColor:
                           theme === 'system' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
                         borderColor:
-                          theme === 'system' ? 'var(--accent)' : 'var(--border-secondary)',
+                          theme === 'system' ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: theme === 'system' ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="System mode"
                       title="System mode"
                     >
-                      <MonitorSmartphone size={18} />
-                      <span className="text-xs md:text-sm font-medium hidden sm:inline">{t.settings?.systemMode || 'Systeem'}</span>
+                      <MonitorSmartphone size={20} strokeWidth={1.5} />
+                      <span className="text-xs font-medium">{t.settings?.systemMode || 'Systeem'}</span>
                     </button>
                   </div>
                 </div>
@@ -257,46 +261,48 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {/* Language Section */}
                 <div>
                   <h3
-                    className="text-xs md:text-sm font-medium mb-3"
-                    style={{ color: 'var(--text-secondary)' }}
+                    className="text-xs font-semibold uppercase tracking-widest mb-4"
+                    style={{ color: 'var(--text-tertiary)' }}
                   >
                     {t.settings.language}
                   </h3>
-                  <div className="grid grid-cols-2 gap-2 md:gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     {/* English Button */}
                     <button
                       onClick={() => setLocale('en' as Locale)}
-                      className="flex items-center justify-center gap-2 p-2 md:p-3 rounded-lg border transition-all"
+                      className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
                       style={{
                         backgroundColor:
                           locale === 'en' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
                         borderColor:
-                          locale === 'en' ? 'var(--accent)' : 'var(--border-secondary)',
+                          locale === 'en' ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: locale === 'en' ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="English"
                       title="English"
                     >
-                      <Globe size={16} className="md:size-[18px]" />
-                      <span className="text-xs md:text-sm font-medium">English</span>
+                      <Globe size={18} strokeWidth={1.5} />
+                      <span className="text-sm font-medium">English</span>
                     </button>
 
                     {/* Dutch Button */}
                     <button
                       onClick={() => setLocale('nl' as Locale)}
-                      className="flex items-center justify-center gap-2 p-2 md:p-3 rounded-lg border transition-all"
+                      className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
                       style={{
                         backgroundColor:
                           locale === 'nl' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
                         borderColor:
-                          locale === 'nl' ? 'var(--accent)' : 'var(--border-secondary)',
+                          locale === 'nl' ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: locale === 'nl' ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="Nederlands"
                       title="Nederlands"
                     >
-                      <Globe size={16} className="md:size-[18px]" />
-                      <span className="text-xs md:text-sm font-medium">Nederlands</span>
+                      <Globe size={18} strokeWidth={1.5} />
+                      <span className="text-sm font-medium">Nederlands</span>
                     </button>
                   </div>
                 </div>
@@ -304,37 +310,41 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {/* Wake Lock Section */}
                 <div>
                   <h3
-                    className="text-xs md:text-sm font-medium mb-3"
-                    style={{ color: 'var(--text-secondary)' }}
+                    className="text-xs font-semibold uppercase tracking-widest mb-4"
+                    style={{ color: 'var(--text-tertiary)' }}
                   >
                     {t.settings.wakeLock}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setWakeLockEnabled(!wakeLockEnabled)}
-                    className="w-full flex items-center justify-between p-3 md:p-4 rounded-lg border transition-all gap-3 min-h-[56px] md:min-h-auto"
+                    className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
                     style={{
                       backgroundColor: 'var(--bg-secondary)',
-                      borderColor: wakeLockEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                      borderColor: wakeLockEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
+                      borderWidth: wakeLockEnabled ? '1.5px' : '1px',
                       color: 'var(--text-primary)',
                     }}
                     aria-label="Toggle wake lock"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Smartphone size={18} className="shrink-0" />
+                      <Smartphone size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
                       <div className="text-left">
-                        <div className="text-xs md:text-sm font-medium truncate">{t.settings.wakeLockDescription}</div>
+                        <div className="text-sm font-medium">{t.settings.wakeLockDescription}</div>
                       </div>
                     </div>
                     <div
-                      className="relative w-12 h-6 rounded-full transition-colors shrink-0"
+                      className="relative w-11 h-6 rounded-full transition-all shrink-0"
                       style={{
-                        backgroundColor: wakeLockEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        backgroundColor: wakeLockEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
                       }}
                     >
                       <motion.div
-                        className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
-                        animate={{ left: wakeLockEnabled ? 26 : 2 }}
+                        className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
+                        style={{
+                          backgroundColor: wakeLockEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
+                        }}
+                        animate={{ left: wakeLockEnabled ? 22 : 2 }}
                         transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                       />
                     </div>
@@ -344,37 +354,41 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {/* Background Music Section */}
                 <div>
                   <h3
-                    className="text-xs md:text-sm font-medium mb-3"
-                    style={{ color: 'var(--text-secondary)' }}
+                    className="text-xs font-semibold uppercase tracking-widest mb-4"
+                    style={{ color: 'var(--text-tertiary)' }}
                   >
                     {t?.music?.title || 'Background Music'}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setMusicEnabled(!musicEnabled)}
-                    className="w-full flex items-center justify-between p-3 md:p-4 rounded-lg border transition-all gap-3 min-h-[56px] md:min-h-auto"
+                    className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
                     style={{
                       backgroundColor: 'var(--bg-secondary)',
-                      borderColor: musicEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                      borderColor: musicEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
+                      borderWidth: musicEnabled ? '1.5px' : '1px',
                       color: 'var(--text-primary)',
                     }}
                     aria-label="Toggle background music"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Music size={18} className="shrink-0" />
+                      <Music size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
                       <div className="text-left">
-                        <div className="text-xs md:text-sm font-medium truncate">Enable focus music</div>
+                        <div className="text-sm font-medium">Enable focus music</div>
                       </div>
                     </div>
                     <div
-                      className="relative w-12 h-6 rounded-full transition-colors shrink-0"
+                      className="relative w-11 h-6 rounded-full transition-all shrink-0"
                       style={{
-                        backgroundColor: musicEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        backgroundColor: musicEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
                       }}
                     >
                       <motion.div
-                        className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
-                        animate={{ left: musicEnabled ? 26 : 2 }}
+                        className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
+                        style={{
+                          backgroundColor: musicEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
+                        }}
+                        animate={{ left: musicEnabled ? 22 : 2 }}
                         transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                       />
                     </div>
@@ -385,44 +399,48 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {deviceMotion.isSupported && (
                   <div>
                     <h3
-                      className="text-xs md:text-sm font-medium mb-3"
-                      style={{ color: 'var(--text-secondary)' }}
+                      className="text-xs font-semibold uppercase tracking-widest mb-4"
+                      style={{ color: 'var(--text-tertiary)' }}
                     >
                       {t?.pickupDetection?.title || 'Phone Pickup Detection'}
                     </h3>
                     <button
                       type="button"
                       onClick={handlePickupToggle}
-                      className="w-full flex items-center justify-between p-3 md:p-4 rounded-lg border transition-all gap-3 min-h-[56px] md:min-h-auto"
+                      className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
-                        borderColor: pickupDetectionEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        borderColor: pickupDetectionEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: pickupDetectionEnabled ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="Toggle phone pickup detection"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <Vibrate size={18} className="shrink-0" />
+                        <Vibrate size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
                         <div className="text-left">
-                          <div className="text-xs md:text-sm font-medium truncate">
+                          <div className="text-sm font-medium">
                             {t?.pickupDetection?.actionLabel || 'Enable pickup detection'}
                           </div>
                           {deviceMotion.permissionDenied && (
-                            <div className="text-xs text-red-400 mt-0.5 truncate">
+                            <div className="text-xs mt-1" style={{ color: '#f87171' }}>
                               {t?.pickupDetection?.permissionDenied || 'Permission denied'}
                             </div>
                           )}
                         </div>
                       </div>
                       <div
-                        className="relative w-12 h-6 rounded-full transition-colors shrink-0"
+                        className="relative w-11 h-6 rounded-full transition-all shrink-0"
                         style={{
-                          backgroundColor: pickupDetectionEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                          backgroundColor: pickupDetectionEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
                         }}
                       >
                         <motion.div
-                          className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
-                          animate={{ left: pickupDetectionEnabled ? 26 : 2 }}
+                          className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
+                          style={{
+                            backgroundColor: pickupDetectionEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
+                          }}
+                          animate={{ left: pickupDetectionEnabled ? 22 : 2 }}
                           transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                         />
                       </div>
@@ -434,49 +452,53 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 {'Notification' in window && (
                   <div>
                     <h3
-                      className="text-xs md:text-sm font-medium mb-3"
-                      style={{ color: 'var(--text-secondary)' }}
+                      className="text-xs font-semibold uppercase tracking-widest mb-4"
+                      style={{ color: 'var(--text-tertiary)' }}
                     >
                       {t?.settings?.notificationsTitle || 'Notifications'}
                     </h3>
                     <button
                       type="button"
                       onClick={handleNotificationsToggle}
-                      className="w-full flex items-center justify-between p-3 md:p-4 rounded-lg border transition-all gap-3 min-h-[56px] md:min-h-auto"
+                      className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
                       style={{
                         backgroundColor: 'var(--bg-secondary)',
-                        borderColor: notificationsEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                        borderColor: notificationsEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
+                        borderWidth: notificationsEnabled ? '1.5px' : '1px',
                         color: 'var(--text-primary)',
                       }}
                       aria-label="Toggle notifications"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <Bell size={18} className="shrink-0" />
+                        <Bell size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
                         <div className="text-left">
-                          <div className="text-xs md:text-sm font-medium truncate">
+                          <div className="text-sm font-medium">
                             {t?.settings?.notificationsActionLabel || 'Enable notifications'}
                           </div>
                           {notificationPermissionStatus === 'denied' && (
-                            <div className="text-xs text-red-400 mt-0.5 truncate">
+                            <div className="text-xs mt-1" style={{ color: '#f87171' }}>
                               {t?.settings?.notificationsDenied || 'Permission denied - check app settings'}
                             </div>
                           )}
                           {notificationPermissionStatus === 'granted' && (
-                            <div className="text-xs text-green-400 mt-0.5 truncate">
+                            <div className="text-xs mt-1" style={{ color: '#4ade80' }}>
                               {t?.settings?.notificationsGranted || 'Notifications enabled'}
                             </div>
                           )}
                         </div>
                       </div>
                       <div
-                        className="relative w-12 h-6 rounded-full transition-colors shrink-0"
+                        className="relative w-11 h-6 rounded-full transition-all shrink-0"
                         style={{
-                          backgroundColor: notificationsEnabled ? 'var(--accent)' : 'var(--border-secondary)',
+                          backgroundColor: notificationsEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
                         }}
                       >
                         <motion.div
-                          className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md"
-                          animate={{ left: notificationsEnabled ? 26 : 2 }}
+                          className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
+                          style={{
+                            backgroundColor: notificationsEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
+                          }}
+                          animate={{ left: notificationsEnabled ? 22 : 2 }}
                           transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                         />
                       </div>

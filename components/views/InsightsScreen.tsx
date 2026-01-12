@@ -1,10 +1,15 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap, AlertCircle, Frown } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap, AlertCircle, Frown, Grid3X3, Timer } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { InsightCard } from '../ui/InsightCard';
+import { FocusHeatmap } from '../ui/FocusHeatmap';
+import { BestTimesChart } from '../ui/BestTimesChart';
+import { DurationInsight } from '../ui/DurationInsight';
+import { StreakDisplay } from '../ui/StreakDisplay';
 import type { FocusInsight } from '../../types';
+import { useLocale } from '../../hooks/useLocale';
 
 interface DayStats {
   date: string;
@@ -14,7 +19,8 @@ interface DayStats {
 }
 
 const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const { tasks, sessions, getActiveInsights, dismissInsight } = useStore();
+  const { t } = useLocale();
+  const { tasks, sessions, getActiveInsights, dismissInsight, streaks } = useStore();
   const [insights, setInsights] = useState<FocusInsight[]>([]);
 
   // Load insights on mount
@@ -161,16 +167,52 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <ArrowLeft size={18} />
           </button>
           <div>
-            <h1 className="text-2xl font-light tracking-tight text-white">Insights</h1>
-            <p className="text-zinc-600 text-xs">Your focus stats</p>
+            <h1 className="text-2xl font-light tracking-tight text-white">{t.insightsScreen.title}</h1>
+            <p className="text-zinc-600 text-xs">{t.insightsScreen.subtitle}</p>
           </div>
         </div>
       </header>
 
+      {/* Streaks Section */}
+      {(streaks.currentDailyStreak > 0 || streaks.currentCleanStreak > 0 || streaks.longestDailyStreak > 0) && (
+        <div className="mb-8">
+          <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.streaks.currentStreak}</h2>
+          <StreakDisplay
+            dailyStreak={streaks.currentDailyStreak}
+            cleanStreak={streaks.currentCleanStreak}
+            variant="full"
+            showLabels={false}
+          />
+
+          {/* Longest Streaks */}
+          {(streaks.longestDailyStreak > streaks.currentDailyStreak || streaks.longestCleanStreak > streaks.currentCleanStreak) && (
+            <div className="mt-4 p-4 bg-zinc-900/30 border border-zinc-800/50 rounded-2xl">
+              <div className="text-xs text-zinc-500 mb-2 uppercase tracking-wider">{t.streaks.longestDailyStreak}</div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="text-xs text-zinc-600">{t.streaks.dailyStreak}</div>
+                  <div className="text-2xl font-light tabular-nums text-orange-500/80">
+                    {streaks.longestDailyStreak}
+                  </div>
+                  <div className="text-xs text-zinc-600">{t.streaks.daysInARow}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-zinc-600">{t.streaks.cleanSessionStreak}</div>
+                  <div className="text-2xl font-light tabular-nums text-blue-500/80">
+                    {streaks.longestCleanStreak}
+                  </div>
+                  <div className="text-xs text-zinc-600">{t.streaks.sessionsInARow}</div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Focus Patterns Insights */}
       {insights.length > 0 && (
         <div className="space-y-3 mb-8">
-          <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Focus Patterns</h2>
+          <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.insightsScreen.focusPatterns}</h2>
           {insights.map((insight) => (
             <InsightCard
               key={insight.id}
@@ -192,59 +234,85 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           className="flex-1 flex flex-col items-center justify-center text-center py-12"
         >
           <TrendingUp size={40} className="text-zinc-800 mb-4" strokeWidth={1.5} />
-          <p className="text-zinc-600 text-sm mb-2">No sessions yet</p>
-          <p className="text-zinc-700 text-xs">Complete your first focus session to see stats.</p>
+          <p className="text-zinc-600 text-sm mb-2">{t.insightsScreen.noSessionsYet}</p>
+          <p className="text-zinc-700 text-xs">{t.insightsScreen.noSessionsDescription}</p>
         </motion.div>
       ) : (
         <>
-          {/* Good Stats Section */}
           <div className="mb-8">
-            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Performance</h2>
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.insightsScreen.performance}</h2>
             <div className="grid grid-cols-2 gap-3">
               <StatCard
                 icon={<TrendingUp size={16} />}
-                label="Streak"
+                label={t.insightsScreen.streak}
                 value={`${stats.streak}d`}
               />
               <StatCard
                 icon={<Clock size={16} />}
-                label="Total Time"
+                label={t.insightsScreen.totalTime}
                 value={`${Math.floor(stats.totalFocusMinutes / 60)}h`}
               />
               <StatCard
                 icon={<Target size={16} />}
-                label="Tasks Done"
+                label={t.insightsScreen.tasksDone}
                 value={stats.totalTasksCompleted.toString()}
               />
               <StatCard
                 icon={<Zap size={16} />}
-                label="Avg Session"
+                label={t.insightsScreen.avgSession}
                 value={`${stats.avgSessionMinutes}m`}
               />
             </div>
           </div>
 
+          {/* AI Duration Insight */}
+          <div className="mb-8">
+            <DurationInsight sessions={sessions} />
+          </div>
+
+          {/* Best Times Chart */}
+          <div className="mb-8">
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4 flex items-center gap-2">
+              <Timer size={12} />
+              {t.insightsScreen.bestFocusHours}
+            </h2>
+            <div className="bg-zinc-900/30 border border-zinc-800/50 rounded-2xl p-5">
+              <BestTimesChart sessions={sessions} />
+            </div>
+          </div>
+
+          {/* Focus Heatmap */}
+          <div className="mb-8">
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4 flex items-center gap-2">
+              <Grid3X3 size={12} />
+              {t.insightsScreen.focusHeatmap}
+            </h2>
+            <div className="bg-zinc-900/30 border border-zinc-800/50 rounded-2xl p-5">
+              <FocusHeatmap sessions={sessions} />
+            </div>
+          </div>
+
           {/* Today & This Week Section */}
           <div className="mb-8">
-            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">This Period</h2>
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.insightsScreen.thisPeriod}</h2>
             <div className="space-y-3">
               <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
                 <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-3">
                   <Calendar size={12} />
-                  Today
+                  {t.insightsScreen.today}
                 </div>
                 <div className="flex justify-between items-end">
                   <div>
                     <div className="text-4xl font-light text-zinc-100 font-mono tabular-nums">
                       {stats.todayMinutes}
                     </div>
-                    <div className="text-xs text-zinc-600 mt-1">min</div>
+                    <div className="text-xs text-zinc-600 mt-1">{t.insightsScreen.min}</div>
                   </div>
                   <div className="text-right">
                     <div className="text-2xl font-light text-zinc-200 font-mono">
                       {stats.todayTasks}
                     </div>
-                    <div className="text-xs text-zinc-600">tasks</div>
+                    <div className="text-xs text-zinc-600">{t.insightsScreen.tasks}</div>
                   </div>
                 </div>
               </div>
@@ -252,12 +320,12 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
                 <div className="flex items-center gap-2 text-zinc-500 text-xs uppercase tracking-widest font-mono mb-3">
                   <Calendar size={12} />
-                  This Week
+                  {t.insightsScreen.thisWeek}
                 </div>
                 <div className="text-4xl font-light text-zinc-100 font-mono tabular-nums">
                   {stats.weekMinutes}
                 </div>
-                <div className="text-xs text-zinc-600 mt-1">minutes focused</div>
+                <div className="text-xs text-zinc-600 mt-1">{t.insightsScreen.minutesFocused}</div>
               </div>
             </div>
           </div>
@@ -265,7 +333,7 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           {/* 7-Day Chart */}
           <div className="mb-8">
             <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">
-              Last 7 Days
+              {t.insightsScreen.last7Days}
             </h2>
             <div className="bg-zinc-900/30 border border-zinc-800/50 rounded-2xl p-6">
               <div className="flex items-end justify-between gap-2 h-40">
@@ -294,28 +362,27 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </div>
           </div>
 
-          {/* Bad Stats Section */}
           <div>
-            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">Areas to Improve</h2>
+            <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.insightsScreen.areasToImprove}</h2>
             <div className="grid grid-cols-2 gap-3">
               <StatCard
                 icon={<AlertCircle size={16} />}
-                label="Emergency Exits"
+                label={t.insightsScreen.emergencyExits}
                 value={stats.emergencyExits.toString()}
               />
               <StatCard
                 icon={<Frown size={16} />}
-                label="Interrupted"
+                label={t.insightsScreen.interrupted}
                 value={stats.interruptedSessions.toString()}
               />
               <StatCard
                 icon={<TrendingUp size={16} className="rotate-180" />}
-                label="Failure Rate"
+                label={t.insightsScreen.failureRate}
                 value={`${stats.failureRate}%`}
               />
               <StatCard
                 icon={<Zap size={16} />}
-                label="Success Rate"
+                label={t.insightsScreen.successRate}
                 value={`${100 - stats.failureRate}%`}
               />
             </div>

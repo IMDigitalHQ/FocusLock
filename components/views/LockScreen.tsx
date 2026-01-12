@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../../store';
 import { Task } from '../../types';
-import { HoldButton } from '../ui/HoldButton';
-import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield, Clock, Volume2, VolumeX, Music, PictureInPicture2 } from 'lucide-react';
+import { SliderButton } from '../ui/SliderButton';
+import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield, Clock, Volume2, VolumeX, Music, PictureInPicture2, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocale } from '../../hooks/useLocale';
 import { usePictureInPicture } from '../../hooks/usePictureInPicture';
@@ -20,6 +20,7 @@ const LockScreen: React.FC = () => {
     tasks,
     sessions,
     currentSessionId,
+    currentTaskId,
     focusIntegrityLevel,
     completeTask,
     enterEmergency,
@@ -32,11 +33,14 @@ const LockScreen: React.FC = () => {
     setMusicEnabled,
     setMusicVolume,
     pickupDetectionEnabled,
+    switchTask,
   } = useStore();
   const { t } = useLocale();
 
-  // Find the first incomplete task to focus on (exclude subtasks)
-  const activeTask = tasks.find(t => !t.completedAt && !t.isSubtask);
+  // Find the active task based on currentTaskId
+  const activeTask = currentTaskId
+    ? tasks.find(t => t.id === currentTaskId)
+    : tasks.find(t => !t.completedAt && !t.isSubtask);
   const currentSession = sessions.find(s => s.id === currentSessionId);
   const [elapsedMs, setElapsedMs] = useState(0);
 
@@ -60,6 +64,9 @@ const LockScreen: React.FC = () => {
 
   // Thought Dump
   const [showThoughtInput, setShowThoughtInput] = useState(false);
+
+  // Task Switcher
+  const [showTaskSwitcher, setShowTaskSwitcher] = useState(false);
 
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
@@ -283,31 +290,110 @@ const LockScreen: React.FC = () => {
   // Check if all subtasks are completed
   const allSubtasksCompleted = !hasSubtasks || subtasks.every(st => st.completedAt);
 
+  // Get all available tasks to switch to (exclude completed tasks and subtasks, and current task)
+  const availableTasks = tasks.filter(t => !t.completedAt && !t.isSubtask && t.id !== activeTask?.id);
+
+  // Handle task switch
+  const handleSwitchTask = (taskId: string) => {
+    switchTask(taskId);
+    setShowTaskSwitcher(false);
+  };
+
   return (
     <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950">
       {/* Phone Pickup Reminder */}
       <PickupReminder
         visible={showPickupReminder}
         onDismiss={() => setShowPickupReminder(false)}
+        isFlat={deviceMotion.debug?.flat || false}
       />
-
-      {/* DEBUG: Sensor Values - REMOVE AFTER FIXING */}
-      {pickupDetectionEnabled && (
-        <div className="absolute top-20 left-4 z-50 bg-black/80 text-green-400 text-[10px] font-mono p-2 rounded pointer-events-none">
-          <div>Sup: {deviceMotion.isSupported ? 'Y' : 'N'} | Perm: {deviceMotion.hasPermission === null ? '?' : deviceMotion.hasPermission ? 'Y' : 'N'}</div>
-          <div>Acc: {deviceMotion.debug?.acc?.toFixed(1) || 0} (Th: 11)</div>
-          <div>Beta: {deviceMotion.debug?.beta?.toFixed(0) || 0}°</div>
-          <div>Flat: {deviceMotion.debug?.flat ? 'YES' : 'NO'}</div>
-          <div>Upright: {deviceMotion.debug?.upright ? 'YES' : 'NO'}</div>
-          <div>Count: {deviceMotion.pickupCount}</div>
-        </div>
-      )}
 
       {/* Thought Dump Input */}
       <ThoughtDumpInput
         isOpen={showThoughtInput}
         onClose={() => setShowThoughtInput(false)}
       />
+
+      {/* Task Switcher Modal */}
+      {createPortal(
+        <AnimatePresence>
+          {showTaskSwitcher && (
+            <>
+              {/* Backdrop overlay */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowTaskSwitcher(false)}
+                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
+              />
+
+              {/* Task list panel */}
+              <motion.div
+                initial={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
+                animate={{ opacity: 1, x: '-50%', y: '-50%', scale: 1 }}
+                exit={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+                className="fixed top-1/2 left-1/2 w-[90%] max-w-sm bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4 z-50 shadow-2xl max-h-[70vh] flex flex-col"
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <RefreshCw className="w-4 h-4 text-zinc-400" />
+                    <span className="text-sm font-light text-zinc-300">{t?.taskSwitcher?.title || 'Switch Task'}</span>
+                  </div>
+                  <button
+                    onClick={() => setShowTaskSwitcher(false)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 transition-colors"
+                    aria-label={t?.taskSwitcher?.close || 'Close'}
+                  >
+                    <span className="text-zinc-400 text-lg leading-none">×</span>
+                  </button>
+                </div>
+
+                {/* Task list */}
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                  {availableTasks.length === 0 ? (
+                    <div className="text-center py-8 text-zinc-500 text-sm">
+                      {t?.taskSwitcher?.noOtherTasks || 'No other tasks available'}
+                    </div>
+                  ) : (
+                    availableTasks.map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => handleSwitchTask(task.id)}
+                        className="w-full text-left px-4 py-3 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 transition-colors group"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm text-zinc-200 font-light mb-1 truncate">
+                              {task.title}
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-zinc-500">
+                              <Clock className="w-3 h-3" />
+                              <span>{task.durationMinutes} {t?.taskSwitcher?.minutes || 'min'}</span>
+                            </div>
+                          </div>
+                          <RefreshCw className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 transition-colors flex-shrink-0 mt-1" />
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                {/* Info text */}
+                <div className="mt-4 pt-3 border-t border-zinc-800">
+                  <p className="text-xs text-zinc-600 text-center">
+                    {t?.taskSwitcher?.timerContinues || 'Timer keeps running - stay focused!'}
+                  </p>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Music Controls Panel */}
       {createPortal(
@@ -483,9 +569,22 @@ const LockScreen: React.FC = () => {
           <div className="text-7xl font-light font-mono text-zinc-100 tracking-tighter tabular-nums">
             {formatTime(elapsedMs)}
           </div>
-          <h2 className="text-lg text-zinc-500 font-light mt-4 text-center max-w-[80%]">
-            {activeTask.title}
-          </h2>
+          <div className="flex items-center gap-3 mt-4">
+            <h2 className="text-lg text-zinc-500 font-light text-center max-w-[80%]">
+              {activeTask.title}
+            </h2>
+            {availableTasks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowTaskSwitcher(true)}
+                className="text-zinc-700 hover:text-zinc-500 transition-colors"
+                aria-label={t?.taskSwitcher?.switchTask || 'Switch task'}
+                title={t?.taskSwitcher?.switchTask || 'Switch task'}
+              >
+                <RefreshCw className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Subtask List (if task has subtasks) - Always visible when task has subtasks */}
@@ -533,7 +632,7 @@ const LockScreen: React.FC = () => {
       {/* Bottom Actions */}
       <div className="z-10 w-full space-y-4">
         {/* Adjust button styling based on 'short task' status to lower importance */}
-        <HoldButton
+        <SliderButton
           label={passedTaskDuration ? t.lockScreen.completeTask : t.lockScreen.finishEarly}
           onComplete={() => completeTask(activeTask.id)}
           disabled={!allSubtasksCompleted}

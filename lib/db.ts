@@ -3,7 +3,7 @@
  * Provides robust, offline-first data persistence with type safety
  */
 
-import { Task, FocusSession, AppMode, WeeklyReviewNote } from '../types';
+import { Task, FocusSession, AppMode, StreakData } from '../types';
 import { DB_VERSION as CURRENT_DB_VERSION } from './version';
 
 const DB_NAME = 'focus-lock-db';
@@ -14,13 +14,13 @@ const STORES = {
   TASKS: 'tasks',
   SESSIONS: 'sessions',
   STATE: 'state',
-  WEEKLY_REVIEWS: 'weekly_reviews',
 } as const;
 
 export interface AppStateRecord {
   id: 'current';
   mode: AppMode;
   currentSessionId: string | null;
+  currentTaskId: string | null;
   unlockEndTime: number | null;
   lastFocusDuration: number | null;
   lastUpdated: number;
@@ -29,6 +29,8 @@ export interface AppStateRecord {
   consecutiveSuccesses: number;
   cooldownEndTime: number | null;
   lastBreachTime: number | null;
+  // Streaks
+  streaks: StreakData;
 }
 
 class IndexedDBService {
@@ -93,13 +95,6 @@ class IndexedDBService {
         // App state store
         if (!db.objectStoreNames.contains(STORES.STATE)) {
           db.createObjectStore(STORES.STATE, { keyPath: 'id' });
-        }
-
-        // Weekly reviews store
-        if (!db.objectStoreNames.contains(STORES.WEEKLY_REVIEWS)) {
-          const reviewStore = db.createObjectStore(STORES.WEEKLY_REVIEWS, { keyPath: 'id' });
-          reviewStore.createIndex('weekStart', 'weekStart', { unique: false });
-          reviewStore.createIndex('createdAt', 'createdAt', { unique: false });
         }
       };
     });
@@ -250,53 +245,28 @@ class IndexedDBService {
 
   async saveAppState(state: Partial<AppStateRecord>): Promise<void> {
     const existing = await this.getAppState();
+    const defaultStreaks: StreakData = {
+      currentDailyStreak: 0,
+      longestDailyStreak: 0,
+      lastSessionDate: null,
+      currentCleanStreak: 0,
+      longestCleanStreak: 0,
+    };
     const updated: AppStateRecord = {
       id: 'current',
       mode: state.mode ?? existing?.mode ?? AppMode.IDLE,
       currentSessionId: state.currentSessionId ?? existing?.currentSessionId ?? null,
+      currentTaskId: state.currentTaskId ?? existing?.currentTaskId ?? null,
       unlockEndTime: state.unlockEndTime ?? existing?.unlockEndTime ?? null,
       lastFocusDuration: state.lastFocusDuration ?? existing?.lastFocusDuration ?? null,
       focusIntegrityLevel: state.focusIntegrityLevel ?? existing?.focusIntegrityLevel ?? 0,
       consecutiveSuccesses: state.consecutiveSuccesses ?? existing?.consecutiveSuccesses ?? 0,
       cooldownEndTime: state.cooldownEndTime ?? existing?.cooldownEndTime ?? null,
       lastBreachTime: state.lastBreachTime ?? existing?.lastBreachTime ?? null,
+      streaks: state.streaks ?? existing?.streaks ?? defaultStreaks,
       lastUpdated: Date.now(),
     };
     return this.put(STORES.STATE, updated);
-  }
-
-  // ==================== WEEKLY REVIEWS ====================
-
-  async getAllWeeklyReviews(): Promise<WeeklyReviewNote[]> {
-    return this.getAll<WeeklyReviewNote>(STORES.WEEKLY_REVIEWS);
-  }
-
-  async getWeeklyReview(id: string): Promise<WeeklyReviewNote | undefined> {
-    return this.get<WeeklyReviewNote>(STORES.WEEKLY_REVIEWS, id);
-  }
-
-  async saveWeeklyReview(review: WeeklyReviewNote): Promise<void> {
-    return this.put(STORES.WEEKLY_REVIEWS, review);
-  }
-
-  async deleteWeeklyReview(id: string): Promise<void> {
-    return this.delete(STORES.WEEKLY_REVIEWS, id);
-  }
-
-  /**
-   * Get weekly reviews for a specific week
-   */
-  async getWeeklyReviewByWeekStart(weekStart: number): Promise<WeeklyReviewNote | undefined> {
-    const db = await this.init();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORES.WEEKLY_REVIEWS, 'readonly');
-      const store = transaction.objectStore(STORES.WEEKLY_REVIEWS);
-      const index = store.index('weekStart');
-      const request = index.get(weekStart);
-
-      request.onsuccess = () => resolve(request.result as WeeklyReviewNote | undefined);
-      request.onerror = () => reject(request.error);
-    });
   }
 
   /**
@@ -306,14 +276,13 @@ class IndexedDBService {
     const db = await this.init();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(
-        [STORES.TASKS, STORES.SESSIONS, STORES.STATE, STORES.WEEKLY_REVIEWS],
+        [STORES.TASKS, STORES.SESSIONS, STORES.STATE],
         'readwrite'
       );
 
       transaction.objectStore(STORES.TASKS).clear();
       transaction.objectStore(STORES.SESSIONS).clear();
       transaction.objectStore(STORES.STATE).clear();
-      transaction.objectStore(STORES.WEEKLY_REVIEWS).clear();
 
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);

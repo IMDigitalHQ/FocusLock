@@ -4,7 +4,7 @@
  * Version-aware cache invalidation for seamless updates
  */
 
-const APP_VERSION = '2.0.3';
+const APP_VERSION = '2.0.16';
 const CACHE_VERSION = `v${APP_VERSION}`;
 const CACHE_NAME = `focus-lock-${CACHE_VERSION}`;
 
@@ -13,6 +13,7 @@ const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.svg',
 ];
 
 // Runtime caching patterns (versioned)
@@ -24,18 +25,45 @@ const RUNTIME_CACHE = {
 };
 
 /**
- * Install event - precache critical assets
+ * Install event - precache critical assets and all bundled JS/CSS
  */
 self.addEventListener('install', (event) => {
   console.log('[SW] Installing service worker...');
 
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => {
+      .then(async (cache) => {
         console.log('[SW] Precaching app shell');
-        return cache.addAll(PRECACHE_ASSETS);
+        await cache.addAll(PRECACHE_ASSETS);
+        
+        // Cache all assets from index.html for full offline support
+        try {
+          const response = await fetch('/');
+          const html = await response.text();
+          
+          // Extract all JS and CSS links from the HTML
+          const jsMatches = html.match(/src="(\/assets\/[^"]+\.js)"/g) || [];
+          const cssMatches = html.match(/href="(\/assets\/[^"]+\.css)"/g) || [];
+          
+          const assetUrls = [
+            ...jsMatches.map(m => m.match(/src="([^"]+)"/)?.[1]).filter(Boolean),
+            ...cssMatches.map(m => m.match(/href="([^"]+)"/)?.[1]).filter(Boolean),
+          ];
+          
+          console.log('[SW] Caching', assetUrls.length, 'build assets');
+          
+          for (const url of assetUrls) {
+            try {
+              await cache.add(url);
+            } catch (e) {
+              console.warn('[SW] Failed to cache:', url);
+            }
+          }
+        } catch (e) {
+          console.warn('[SW] Failed to parse index.html for assets');
+        }
       })
-      .then(() => self.skipWaiting()) // Activate immediately
+      .then(() => self.skipWaiting())
   );
 });
 

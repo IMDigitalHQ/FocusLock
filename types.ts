@@ -56,6 +56,7 @@ export interface AppState {
   tasks: Task[];
   sessions: FocusSession[];
   currentSessionId: string | null;
+  currentTaskId: string | null; // The task being actively worked on during focus
   unlockEndTime: number | null; // Timestamp when unlock period expires
   lastFocusDuration: number | null; // Duration of the session that just finished (ms)
 
@@ -73,16 +74,19 @@ export interface AppState {
   pickupDetectionEnabled: boolean; // Phone pickup detection during focus
   notificationsEnabled: boolean; // Push notifications for focus sessions
 
-  // Weekly Review
-  lastWeeklyReviewDate: number | null; // Timestamp of last review
-  weeklyReviewNotes: WeeklyReviewNote[];
-
   // Focus Patterns - insights (shown 1-2 at a time)
   dismissedInsights: string[]; // IDs of insights user has dismissed
   lastInsightShownDate: number | null;
 
   // Task Chunking - Active during focus
   activeSubtaskId: string | null; // Current visible subtask during focus
+
+  // Focus Coach
+  coachState: CoachState;
+  currentCoachMessage: string | null; // Currently displayed coach message
+
+  // Streaks
+  streaks: StreakData;
 
   // Actions
   notifyIfEnabled: (options: NotificationOptions) => Promise<boolean>;
@@ -114,9 +118,8 @@ export interface AppState {
   completeSubtaskAndShowNext: (subtaskId: string) => void;
   toggleSubtask: (subtaskId: string) => void; // Toggle completion status of a subtask
 
-  // Weekly Review Actions
-  saveWeeklyReview: (note: WeeklyReviewNote) => void;
-  shouldShowWeeklyReview: () => boolean;
+  // Task Switching Actions
+  switchTask: (newTaskId: string) => void; // Switch to a different task during focus (timer keeps running)
 
   // Focus Patterns Actions
   dismissInsight: (insightId: string) => void;
@@ -143,21 +146,14 @@ export interface AppState {
   markThoughtReviewed: (id: string) => void;
   clearReviewedThoughts: () => void;
   getSessionThoughts: (sessionId?: string) => ThoughtDump[];
+
+  // Focus Coach Actions
+  showCoachMessage: (moment: 'start' | 'during' | 'end' | 'break') => Promise<void>;
+  dismissCoachMessage: () => void;
+  resetSessionCoach: () => void;
 }
 
 // ==================== NEW FEATURE DATA MODELS ====================
-
-/**
- * Weekly Review Note
- * Simple reflection prompt shown once per week
- */
-export interface WeeklyReviewNote {
-  id: string;
-  weekStart: number; // Timestamp of Monday 00:00
-  weekEnd: number; // Timestamp of Sunday 23:59
-  reflection?: string; // Optional user reflection
-  createdAt: number;
-}
 
 /**
  * Focus Insight
@@ -208,4 +204,30 @@ export interface ThoughtDump {
   capturedAt: number; // timestamp
   sessionId: string; // which focus session this was captured in
   reviewed: boolean; // marked after user reviews post-session
+}
+
+/**
+ * CoachState
+ * Tracks Focus Coach message frequency and cooldowns
+ */
+export interface CoachState {
+  lastCoachMessageTime: number | null;
+  coachMessagesToday: number;
+  lastCoachResetDate: string | null; // YYYY-MM-DD format
+  sessionCoachShown: boolean; // Reset per session
+}
+
+/**
+ * StreakData
+ * Tracks user's consistency and clean session completion
+ */
+export interface StreakData {
+  // Daily streak - consecutive days with at least 1 successful session (≥15min)
+  currentDailyStreak: number;
+  longestDailyStreak: number;
+  lastSessionDate: string | null; // YYYY-MM-DD format
+
+  // Clean session streak - consecutive sessions completed without breach/emergency
+  currentCleanStreak: number;
+  longestCleanStreak: number;
 }

@@ -9,6 +9,7 @@ import {
   requestFullscreen,
   type DeviceSetupResult,
 } from '../../lib/deviceIntegration';
+import { useLocale } from '../../hooks/useLocale';
 
 interface FocusModePromptProps {
   onDismiss: () => void;
@@ -16,6 +17,7 @@ interface FocusModePromptProps {
 }
 
 export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusModePromptProps) {
+  const { t } = useLocale();
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState<'intro' | 'permissions' | 'instructions'>('intro');
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(
@@ -96,38 +98,37 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
                 <div className="p-3 bg-zinc-800 rounded-2xl">
                   <Smartphone className="w-6 h-6 text-zinc-300" />
                 </div>
-                <h2 className="text-2xl font-light text-zinc-100">Maximize Your Focus</h2>
+                <h2 className="text-2xl font-light text-zinc-100">{t.focusModePrompt.maximizeYourFocus}</h2>
               </div>
 
               <p className="text-zinc-400 leading-relaxed">
-                Focus Lock works best when combined with your device's built-in focus features.
-                Let's set up a few quick enhancements.
+                {t.focusModePrompt.introDescription}
               </p>
 
               <div className="space-y-3">
                 <FeatureCard
                   icon={<Bell className="w-5 h-5" />}
-                  title="Smart Notifications"
-                  description="Get alerts when breaks start/end"
+                  title={t.focusModePrompt.smartNotifications}
+                  description={t.focusModePrompt.smartNotificationsDesc}
                 />
                 <FeatureCard
                   icon={<Zap className="w-5 h-5" />}
-                  title="Screen Wake Lock"
-                  description="Keeps your screen awake during sessions"
+                  title={t.focusModePrompt.screenWakeLock}
+                  description={t.focusModePrompt.screenWakeLockDesc}
                 />
                 <FeatureCard
                   icon={<Maximize className="w-5 h-5" />}
-                  title="Fullscreen Mode"
-                  description="Immersive focus with minimal distractions"
+                  title={t.focusModePrompt.fullscreenMode}
+                  description={t.focusModePrompt.fullscreenModeDesc}
                 />
               </div>
 
               <div className="flex gap-3 pt-4">
                 <Button onClick={handleSkip} variant="secondary" className="flex-1">
-                  Skip
+                  {t.focusModePrompt.skip}
                 </Button>
                 <Button onClick={handleContinue} className="flex-1">
-                  Continue
+                  {t.focusModePrompt.continue}
                 </Button>
               </div>
             </motion.div>
@@ -144,42 +145,40 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
                 <div className="p-3 bg-zinc-800 rounded-2xl">
                   <Bell className="w-6 h-6 text-zinc-300" />
                 </div>
-                <h2 className="text-2xl font-light text-zinc-100">Enable Notifications</h2>
+                <h2 className="text-2xl font-light text-zinc-100">{t.focusModePrompt.enableNotifications}</h2>
               </div>
 
               <p className="text-zinc-400 leading-relaxed">
-                Allow notifications to receive helpful reminders about your focus sessions and
-                break times.
+                {t.focusModePrompt.notificationsDescription}
               </p>
 
               {notificationPermission === 'default' && (
                 <Button onClick={handleRequestNotifications} className="w-full">
                   <Bell className="w-4 h-4 mr-2" />
-                  Allow Notifications
+                  {t.focusModePrompt.allowNotifications}
                 </Button>
               )}
 
               {notificationPermission === 'granted' && (
                 <div className="p-4 bg-zinc-800/50 border border-zinc-700 rounded-2xl">
-                  <p className="text-zinc-300 text-sm">✓ Notifications enabled successfully</p>
+                  <p className="text-zinc-300 text-sm">{t.focusModePrompt.notificationsEnabled}</p>
                 </div>
               )}
 
               {notificationPermission === 'denied' && (
                 <div className="p-4 bg-zinc-800/50 border border-zinc-700 rounded-2xl">
                   <p className="text-zinc-400 text-sm">
-                    Notifications were blocked. You can enable them later in your browser
-                    settings.
+                    {t.focusModePrompt.notificationsBlocked}
                   </p>
                 </div>
               )}
 
               <div className="flex gap-3 pt-4">
                 <Button onClick={handleSkip} variant="secondary" className="flex-1">
-                  Skip
+                  {t.focusModePrompt.skip}
                 </Button>
                 <Button onClick={handleContinue} className="flex-1">
-                  Continue
+                  {t.focusModePrompt.continue}
                 </Button>
               </div>
             </motion.div>
@@ -197,13 +196,12 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
                   <Smartphone className="w-6 h-6 text-zinc-300" />
                 </div>
                 <h2 className="text-2xl font-light text-zinc-100">
-                  Enable {instructions.platform} Focus
+                  {t.focusModePrompt.enableFocus.replace('{platform}', instructions.platform)}
                 </h2>
               </div>
 
               <p className="text-zinc-400 leading-relaxed">
-                For the best experience, enable Do Not Disturb or Focus mode on your device
-                before starting a session.
+                {t.focusModePrompt.focusDescription}
               </p>
 
               <div className="space-y-3">
@@ -222,13 +220,12 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
 
               <div className="p-4 bg-zinc-800/50 border border-zinc-700 rounded-2xl">
                 <p className="text-zinc-400 text-xs leading-relaxed">
-                  💡 Tip: You can also manually enable fullscreen mode by clicking the fullscreen
-                  button during a focus session.
+                  {t.focusModePrompt.fullscreenTip}
                 </p>
               </div>
 
               <Button onClick={handleDismiss} className="w-full">
-                Got it, Start Focusing
+                {t.focusModePrompt.gotItStartFocusing}
               </Button>
             </motion.div>
           )}
@@ -268,9 +265,8 @@ function FeatureCard({
 function StepIndicator({ active }: { active: boolean }) {
   return (
     <div
-      className={`h-1.5 rounded-full transition-all duration-300 ${
-        active ? 'w-8 bg-zinc-400' : 'w-1.5 bg-zinc-700'
-      }`}
+      className={`h-1.5 rounded-full transition-all duration-300 ${active ? 'w-8 bg-zinc-400' : 'w-1.5 bg-zinc-700'
+        }`}
     />
   );
 }

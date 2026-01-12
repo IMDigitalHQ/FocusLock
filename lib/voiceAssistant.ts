@@ -1,16 +1,30 @@
 /**
- * Voice Assistant - Speech-to-Text with Natural Language Processing
+ * Voice Assistant - AI-Powered Speech-to-Text with Deep Learning
  *
- * Intelligente spraakassistent voor het toevoegen van taken via natuurlijke spraak.
+ * Geavanceerde spraakassistent met lokale AI modellen:
+ * - Whisper (Transformers.js) voor nauwkeurige transcriptie
+ * - Intelligente NLP voor task parsing
+ * - Context-aware suggesties
+ * - Volledig privacy-preserving (lokaal)
+ *
  * Ondersteunt zowel Nederlandse als Engelse commando's, inclusief subtaken.
+ *
+ * NOTE: AI features are lazy-loaded via lazyAI.ts to reduce bundle size.
+ * The heavy AI libraries (~2MB) are only loaded when user opens Voice Assistant.
  */
+
+import { loadAIEngine, isAIEngineLoaded, type AILoadingProgress } from './lazyAI';
+import type { TranscriptionResult, TaskUnderstanding } from './aiEngine';
 
 export interface VoiceCommand {
   action: 'add_task' | 'unknown';
   taskTitle?: string;
   duration?: number;
   subtasks?: string[];
+  priority?: 'low' | 'medium' | 'high';
+  tags?: string[];
   confidence: number;
+  reasoning?: string;
 }
 
 export interface SpeechRecognitionResult {
@@ -34,13 +48,24 @@ export function initSpeechRecognition(): SpeechRecognition | null {
 
   const recognition = new SpeechRecognition();
 
-  // Configuration
-  recognition.continuous = false; // Stop after one result
+  // Configuration for better speech detection
+  recognition.continuous = false; // Stop after getting final result
   recognition.interimResults = true; // Show interim results while speaking
   recognition.maxAlternatives = 1;
 
-  // Auto-detect language (prioritize Dutch, fallback to English)
-  recognition.lang = 'nl-NL';
+  // Try auto-detect first (works better in Chrome)
+  // If that doesn't work, we'll default to Dutch
+  try {
+    // @ts-ignore - some browsers support this
+    recognition.lang = '';  // Auto-detect
+  } catch (e) {
+    recognition.lang = 'nl-NL';
+  }
+
+  // If auto-detect not supported, use Dutch
+  if (!recognition.lang) {
+    recognition.lang = 'nl-NL';
+  }
 
   return recognition;
 }
@@ -209,10 +234,44 @@ function isValidTaskTitle(text: string): boolean {
 }
 
 /**
+ * Parse natural language command using AI
+ * Uses local AI model for intelligent understanding
+ * Automatically loads AI if not yet loaded
+ */
+export async function parseVoiceCommandAI(
+  transcript: string,
+  context?: { recentTasks?: string[] }
+): Promise<VoiceCommand> {
+  try {
+    // Lazy load AI engine if not already loaded
+    const aiEngine = await loadAIEngine();
+
+    // Use AI engine for intelligent parsing
+    const understanding = await aiEngine.parseTask(transcript, context);
+
+    return {
+      action: understanding.action,
+      taskTitle: understanding.taskTitle,
+      duration: understanding.duration,
+      subtasks: understanding.subtasks,
+      priority: understanding.priority,
+      tags: understanding.tags,
+      confidence: understanding.confidence,
+      reasoning: understanding.reasoning,
+    };
+  } catch (error) {
+    console.error('[VoiceAssistant] AI parsing failed, falling back to legacy parser:', error);
+    // Fallback to legacy regex-based parser
+    return parseVoiceCommandLegacy(transcript);
+  }
+}
+
+/**
+ * Legacy parser (regex-based) - kept as fallback
  * Parse natural language command into structured data
  * Supports various phrasings in Dutch and English, including subtasks
  */
-export function parseVoiceCommand(transcript: string): VoiceCommand {
+export function parseVoiceCommandLegacy(transcript: string): VoiceCommand {
   const normalizedText = transcript.toLowerCase().trim();
 
   // Step 1: Detect if this is a task creation command
@@ -300,6 +359,77 @@ export function parseVoiceCommand(transcript: string): VoiceCommand {
     action: 'unknown',
     confidence: 0,
   };
+}
+
+// Default parseVoiceCommand uses legacy parser (synchronous)
+// For AI parsing, use parseVoiceCommandAI() directly
+export const parseVoiceCommand = parseVoiceCommandLegacy;
+
+/**
+ * Check if AI models are loaded and ready
+ */
+export function isAIReady(): boolean {
+  return isAIEngineLoaded();
+}
+
+/**
+ * Initialize AI models in the background
+ * Call this early to pre-load models
+ * Provides progress callback for loading UI
+ */
+export async function initializeAI(onProgress?: (progress: AILoadingProgress) => void): Promise<void> {
+  const aiEngine = await loadAIEngine(onProgress);
+  // AI engine is initialized during load
+  return;
+}
+
+/**
+ * Get AI model loading state
+ */
+export async function getAIState() {
+  if (!isAIEngineLoaded()) {
+    return {
+      whisperLoaded: false,
+      nlpLoaded: false,
+      isLoading: false,
+      error: null,
+    };
+  }
+  // This is safe because we checked isAIEngineLoaded first
+  const { aiEngine } = await import('./aiEngine');
+  return aiEngine.getState();
+}
+
+/**
+ * Subscribe to AI state changes
+ * Note: Only works if AI is already loaded
+ */
+export function subscribeToAI(listener: (state: any) => void): () => void {
+  if (!isAIEngineLoaded()) {
+    // Return no-op unsubscribe if AI not loaded yet
+    return () => {};
+  }
+  // This is safe because we checked isAIEngineLoaded first
+  let unsubscribe: (() => void) | null = null;
+  import('./aiEngine').then(({ aiEngine }) => {
+    unsubscribe = aiEngine.subscribe(listener);
+  });
+  return () => {
+    if (unsubscribe) unsubscribe();
+  };
+}
+
+/**
+ * Transcribe audio blob using Whisper AI
+ * Much more accurate than Web Speech API
+ * Automatically loads AI if not yet loaded
+ */
+export async function transcribeAudio(
+  audioBlob: Blob,
+  language: 'nl' | 'en' = 'nl'
+): Promise<TranscriptionResult> {
+  const aiEngine = await loadAIEngine();
+  return aiEngine.transcribe(audioBlob, language);
 }
 
 /**

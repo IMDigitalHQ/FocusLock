@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic } from 'lucide-react';
+import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic, Users } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
@@ -9,12 +9,13 @@ import { SettingsMenu } from '../SettingsMenu';
 import { useLocale } from '../../hooks/useLocale';
 import { getStrictnessConfig, formatCooldownTime, getCooldownTimeRemaining, getReturnToNormalEstimate } from '../../lib/strictness';
 import { InsightCard } from '../ui/InsightCard';
-import { WeeklyReviewModal } from '../ui/WeeklyReviewModal';
 import { CompletedTasksList } from '../ui/CompletedTasksList';
-import { formatWeekRange } from '../../lib/weeklyReview';
-import { createWeeklyReview } from '../../lib/weeklyReview';
 import { VoiceAssistant } from '../ui/VoiceAssistant';
 import { isSpeechRecognitionSupported } from '../../lib/voiceAssistant';
+import { StreakDisplay } from '../ui/StreakDisplay';
+import { FocusRoomModal } from '../FocusRoomModal';
+import { FocusRoomBadge } from '../ui/FocusRoomBadge';
+import { focusRoomService, Participant } from '../../lib/focusRooms';
 import type { FocusInsight } from '../../types';
 
 const Dashboard: React.FC = () => {
@@ -29,14 +30,17 @@ const Dashboard: React.FC = () => {
     checkCooldownStatus,
     getActiveInsights,
     dismissInsight,
-    shouldShowWeeklyReview,
-    saveWeeklyReview,
     calculateSuggestedDuration,
     suggestedFocusDuration,
     generateSubtasks,
     deleteSubtask,
     updateTaskDuration,
     restoreTask,
+    showCoachMessage,
+    resetSessionCoach,
+    currentCoachMessage,
+    dismissCoachMessage,
+    streaks,
   } = useStore();
   const { t } = useLocale();
   const [isAdding, setIsAdding] = useState(false);
@@ -46,7 +50,6 @@ const Dashboard: React.FC = () => {
   const [newTaskDuration, setNewTaskDuration] = useState('25');
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [insights, setInsights] = useState<FocusInsight[]>([]);
-  const [showWeeklyReview, setShowWeeklyReview] = useState(false);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [showStrictnessNotification, setShowStrictnessNotification] = useState(false);
@@ -56,6 +59,11 @@ const Dashboard: React.FC = () => {
   const [editingDuration, setEditingDuration] = useState('');
   const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
+  const [showFocusRoom, setShowFocusRoom] = useState(false);
+  const [roomParticipants, setRoomParticipants] = useState<Participant[]>([]);
+  const [isInFocusRoom, setIsInFocusRoom] = useState(false);
+  const [taskAssignTo, setTaskAssignTo] = useState<string>('self'); // 'self', 'everyone', or participantId
+  const [sharedTasks, setSharedTasks] = useState<import('../../lib/focusRooms').SharedTask[]>([]);
 
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
@@ -67,6 +75,50 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     setVoiceSupported(isSpeechRecognitionSupported());
   }, []);
+
+  // Set up Focus Room listeners
+  useEffect(() => {
+    focusRoomService.onRoomUpdate((room, participants) => {
+      setIsInFocusRoom(room !== null);
+      setRoomParticipants(participants);
+      // Sync shared tasks from room
+      if (room) {
+        setSharedTasks(room.sharedTasks || []);
+      } else {
+        setSharedTasks([]);
+      }
+    });
+
+    // Listen for sync focus start from host
+    focusRoomService.onFocusStart(() => {
+      console.log('[Dashboard] Received sync focus start from host');
+      startFocus();
+    });
+
+    // Listen for shared tasks - only add to local list if assigned to me
+    focusRoomService.onTaskReceived((task) => {
+      console.log('[Dashboard] Received shared task:', task);
+      const localParticipant = focusRoomService.getLocalParticipant();
+      if (task.assignedTo === localParticipant?.id) {
+        // This task is for me - add to my local task list
+        addTask(task.title, task.durationMinutes);
+      }
+    });
+
+    // Check if already in a room
+    const existingRoom = focusRoomService.getRoom();
+    if (existingRoom) {
+      setIsInFocusRoom(true);
+      setRoomParticipants(existingRoom.participants);
+      setSharedTasks(existingRoom.sharedTasks || []);
+    }
+
+    return () => {
+      focusRoomService.onRoomUpdate(() => { });
+      focusRoomService.onFocusStart(() => { });
+      focusRoomService.onTaskReceived(() => { });
+    };
+  }, [startFocus, addTask]);
 
   // Handle strictness notification animation sequence
   useEffect(() => {
@@ -91,14 +143,14 @@ const Dashboard: React.FC = () => {
     }
   }, [focusIntegrityLevel]);
 
-  // Load insights and check for weekly review on mount
+  // Load insights on mount
   useEffect(() => {
     const activeInsights = getActiveInsights();
     setInsights(activeInsights);
 
-    if (shouldShowWeeklyReview()) {
-      setShowWeeklyReview(true);
-    }
+    // Show coach message on dashboard mount
+    resetSessionCoach();
+    showCoachMessage('start');
   }, []);
 
   // Update cooldown timer
@@ -131,8 +183,34 @@ const Dashboard: React.FC = () => {
     e.preventDefault();
     const duration = parseInt(newTaskDuration);
     if (newTaskTitle.trim() && duration > 0) {
-      addTask(newTaskTitle, duration);
+      const localParticipant = focusRoomService.getLocalParticipant();
+
+      // Add task locally for self or everyone
+      if (taskAssignTo === 'self' || taskAssignTo === 'everyone') {
+        addTask(newTaskTitle, duration);
+      }
+
+      // When in a room, share all tasks so everyone can see who has what
+      if (isInFocusRoom && localParticipant) {
+        if (taskAssignTo === 'self') {
+          // Share own task to room so others can see it
+          focusRoomService.shareTask(newTaskTitle, duration, localParticipant.id);
+        } else if (taskAssignTo === 'everyone') {
+          // Share with self (for visibility) and all others
+          focusRoomService.shareTask(newTaskTitle, duration, localParticipant.id);
+          roomParticipants
+            .filter(p => p.id !== localParticipant.id)
+            .forEach(participant => {
+              focusRoomService.shareTask(newTaskTitle, duration, participant.id);
+            });
+        } else {
+          // Share with specific participant
+          focusRoomService.shareTask(newTaskTitle, duration, taskAssignTo);
+        }
+      }
+
       setNewTaskTitle('');
+      setTaskAssignTo('self');
       setIsAdding(false);
     }
   };
@@ -240,7 +318,13 @@ const Dashboard: React.FC = () => {
                 )}
               </AnimatePresence>
             </div>
-            <p className="text-zinc-500 text-sm">{t.appTagline}</p>
+            {/* Coach Message (always shown) */}
+            <p
+              className="text-zinc-500 text-sm cursor-pointer"
+              onClick={() => currentCoachMessage && dismissCoachMessage()}
+            >
+              {currentCoachMessage || (t.coach?.generic?.[0] || 'Focus starts here.')}
+            </p>
 
             {/* Strictness Info Popup */}
             <AnimatePresence>
@@ -306,6 +390,15 @@ const Dashboard: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={() => setShowFocusRoom(true)}
+            className="flex flex-col items-center gap-1 text-zinc-500 hover:text-zinc-300 transition-colors group"
+            aria-label="Focus Room"
+          >
+            <Users className="w-5 h-5 group-hover:scale-110 transition-transform" strokeWidth={1.5} />
+            <span className="text-[9px] uppercase tracking-wider font-mono">{t.focusRooms?.title || 'Room'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowInsights(true)}
             className="flex flex-col items-center gap-1 text-zinc-500 hover:text-zinc-300 transition-colors group"
             aria-label="View statistics and insights"
@@ -325,9 +418,233 @@ const Dashboard: React.FC = () => {
         </div>
       </header>
 
-      {/* Task List */}
+      {/* Focus Room Badge */}
+      {isInFocusRoom && roomParticipants.length > 0 && (
+        <div className="mb-4">
+          <FocusRoomBadge
+            participants={roomParticipants}
+            onClick={() => setShowFocusRoom(true)}
+          />
+        </div>
+      )}
+
+      {/* Focus Room Modal */}
+      <FocusRoomModal
+        isOpen={showFocusRoom}
+        onClose={() => setShowFocusRoom(false)}
+        onStartFocus={startFocus}
+        externalRoom={focusRoomService.getRoom()}
+        externalParticipants={roomParticipants}
+      />
+
+      {/* Streaks Display */}
+      {(streaks.currentDailyStreak > 0 || streaks.currentCleanStreak > 0) && (
+        <div className="mb-6">
+          <StreakDisplay
+            dailyStreak={streaks.currentDailyStreak}
+            cleanStreak={streaks.currentCleanStreak}
+            variant="compact"
+            showLabels={true}
+          />
+        </div>
+      )}
+
+      {/* Shared Tasks from Room - Grouped by Participant (show ALL tasks in room mode) */}
+      {isInFocusRoom && sharedTasks.length > 0 && (() => {
+        const localId = focusRoomService.getLocalParticipant()?.id;
+
+        // Filter out subtasks - we'll show them nested under parent tasks
+        const parentTasks = sharedTasks.filter(task => !task.isSubtask);
+
+        // Group all parent tasks by assignee (including own tasks)
+        const tasksByPerson = parentTasks.reduce((acc, task) => {
+          const key = task.assignedTo;
+          if (!acc[key]) {
+            acc[key] = {
+              name: task.assignedToName,
+              isMe: task.assignedTo === localId,
+              tasks: []
+            };
+          }
+          acc[key].tasks.push(task);
+          return acc;
+        }, {} as Record<string, { name: string; isMe: boolean; tasks: typeof sharedTasks }>);
+
+        // Sort: my tasks first, then others alphabetically
+        type PersonData = { name: string; isMe: boolean; tasks: typeof sharedTasks };
+        const sortedPeople = Object.entries(tasksByPerson).sort(
+          ([, a]: [string, PersonData], [, b]: [string, PersonData]) => {
+            if (a.isMe) return -1;
+            if (b.isMe) return 1;
+            return a.name.localeCompare(b.name);
+          }
+        );
+
+        return (
+          <div className="flex-1 mb-6 overflow-hidden">
+            <h3 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
+              <Users size={12} />
+              {t.focusRooms?.roomTasks || 'Room Tasks'}
+            </h3>
+            <div className="space-y-4 overflow-y-auto pr-2 pb-52" style={{ maxHeight: 'calc(100vh - 280px)' }}>
+              {sortedPeople.map(([personId, personData]: [string, PersonData]) => {
+                const { name, isMe, tasks: personTasks } = personData;
+                return (
+                  <div key={personId} className="space-y-2">
+                    {/* Person Header */}
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${isMe ? 'bg-green-500/30 text-green-400' : 'bg-zinc-800 text-zinc-400'
+                          }`}
+                      >
+                        {name.charAt(0).toUpperCase()}
+                      </div>
+                      <span className={`text-xs font-medium ${isMe ? 'text-green-400' : 'text-zinc-500'}`}>
+                        {isMe ? (t.focusRooms?.yourTasks || 'Your Tasks') : name}
+                      </span>
+                      <span className="text-xs text-zinc-700">
+                        ({personTasks.length})
+                      </span>
+                    </div>
+                    {/* Person's Tasks */}
+                    <div className="pl-8 space-y-2">
+                      {personTasks.map((task) => {
+                        // Get subtasks for this task
+                        const taskSubtasks = task.subtasks?.map((subtaskId: string) =>
+                          sharedTasks.find((t: typeof sharedTasks[0]) => t.id === subtaskId)
+                        ).filter(Boolean) || [];
+
+                        return (
+                          <div key={task.id} className="space-y-1">
+                            <div
+                              className={`flex items-center justify-between py-1.5 px-3 rounded-lg ${isMe ? 'bg-zinc-900/80' : 'bg-zinc-900/40'
+                                }`}
+                            >
+                              <div className="flex-1">
+                                <span className={`text-sm ${isMe ? 'text-white' : 'text-zinc-500'}`}>
+                                  {task.title}
+                                </span>
+                                {taskSubtasks.length > 0 && (
+                                  <span className="text-xs text-zinc-600 ml-2 flex items-center gap-1">
+                                    <Layers size={12} />
+                                    {taskSubtasks.length}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-zinc-600">{task.durationMinutes}m</span>
+                                {task.sharedBy !== task.assignedTo && (
+                                  <span className="text-xs text-zinc-700">
+                                    {t.focusRooms?.sharedBy || 'by'} {task.sharedByName}
+                                  </span>
+                                )}
+                                {isMe && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSubtaskInput(task.id)}
+                                    className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-zinc-300 transition-colors"
+                                    aria-label="Add subtask"
+                                    title={t.dashboard.addSubtask}
+                                  >
+                                    <Layers size={12} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => focusRoomService.removeSharedTask(task.id)}
+                                  className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 transition-colors"
+                                  aria-label="Remove task"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Show subtasks */}
+                            {taskSubtasks.length > 0 && (
+                              <div className="ml-6 pl-3 border-l-2 border-zinc-800 space-y-1">
+                                {taskSubtasks.map((subtask: typeof taskSubtasks[0]) => {
+                                  if (!subtask) return null;
+                                  return (
+                                    <div key={subtask.id} className="text-xs text-zinc-600 flex items-center gap-2 group/subtask">
+                                      <div className="w-1.5 h-1.5 rounded-full bg-zinc-800" />
+                                      <span className="flex-1">{subtask.title}</span>
+                                      {isMe && (
+                                        <button
+                                          type="button"
+                                          onClick={() => focusRoomService.removeSubtaskFromSharedTask(subtask.id)}
+                                          className="md:opacity-0 md:group-hover/subtask:opacity-100 w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 active:text-red-500 transition-all touch-manipulation"
+                                          aria-label={t.dashboard.deleteSubtask}
+                                        >
+                                          <X size={12} />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {/* Inline subtask input */}
+                            {isMe && expandedTaskId === task.id && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="ml-6 flex items-center gap-2"
+                              >
+                                <input
+                                  type="text"
+                                  value={newSubtaskTitle}
+                                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSubtaskTitle(e.target.value)}
+                                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                                    if (e.key === 'Enter') {
+                                      if (newSubtaskTitle.trim()) {
+                                        focusRoomService.addSubtaskToSharedTask(task.id, newSubtaskTitle.trim());
+                                        setNewSubtaskTitle('');
+                                      }
+                                    } else if (e.key === 'Escape') {
+                                      setExpandedTaskId(null);
+                                      setNewSubtaskTitle('');
+                                    }
+                                  }}
+                                  placeholder={t.dashboard.subtaskTitle}
+                                  className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-zinc-700"
+                                  autoFocus
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (newSubtaskTitle.trim()) {
+                                      focusRoomService.addSubtaskToSharedTask(task.id, newSubtaskTitle.trim());
+                                      setNewSubtaskTitle('');
+                                      setExpandedTaskId(null);
+                                    }
+                                  }}
+                                  disabled={newSubtaskTitle.trim() === ''}
+                                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:bg-zinc-900 disabled:text-zinc-700 text-zinc-300 text-sm rounded-xl transition-colors"
+                                >
+                                  {t.dashboard.add}
+                                </button>
+                              </motion.div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Task List - Hidden when in Focus Room (use Room Tasks instead) */}
       <div className="flex-1 overflow-y-auto space-y-3 pb-52 no-scrollbar">
-        <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.dashboard.taskQueue}</h2>
+        {!isInFocusRoom && (
+          <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.dashboard.taskQueue}</h2>
+        )}
 
         {/* Focus Insights */}
         {insights.length > 0 && (
@@ -346,7 +663,7 @@ const Dashboard: React.FC = () => {
         )}
 
         <AnimatePresence>
-          {activeTasks.length === 0 && (
+          {!isInFocusRoom && activeTasks.length === 0 && (
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }}
               className="text-zinc-700 text-center py-10 border border-dashed border-zinc-800 rounded-2xl"
@@ -356,7 +673,7 @@ const Dashboard: React.FC = () => {
             </motion.div>
           )}
 
-          {activeTasks.map((task) => (
+          {!isInFocusRoom && activeTasks.map((task) => (
             <motion.div
               key={task.id}
               layout
@@ -559,7 +876,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Floating Action / Add Modal */}
-      <div className="absolute bottom-6 left-6 right-6 flex flex-col gap-3">
+      <div className="absolute bottom-0 left-6 right-6 pb-6 flex flex-col gap-3" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 1.5rem))' }}>
         <AnimatePresence>
           {isAdding && (
             <motion.form
@@ -617,6 +934,39 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
 
+              {/* Task Assignment (when in Focus Room) */}
+              {isInFocusRoom && roomParticipants.length > 1 && (
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-mono text-zinc-500 uppercase flex items-center gap-2">
+                      <Users size={12} />
+                      {t.focusRooms?.assignTo || 'Assign to'}
+                    </span>
+                  </div>
+                  <select
+                    value={taskAssignTo}
+                    onChange={(e) => setTaskAssignTo(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 p-3 focus:outline-none focus:border-zinc-600 transition-colors appearance-none cursor-pointer"
+                    style={{
+                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'right 12px center',
+                    }}
+                  >
+                    <option value="self">{t.focusRooms?.forMyself || 'For myself'}</option>
+                    <option value="everyone">{t.focusRooms?.forEveryone || 'For everyone'}</option>
+                    {roomParticipants
+                      .filter(p => p.id !== focusRoomService.getLocalParticipant()?.id)
+                      .map(participant => (
+                        <option key={participant.id} value={participant.id}>
+                          {participant.name}
+                        </option>
+                      ))
+                    }
+                  </select>
+                </div>
+              )}
+
               <Button
                 type="submit"
                 className="w-full h-12 rounded-xl text-sm"
@@ -628,15 +978,41 @@ const Dashboard: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {!isAdding && activeTasks.length > 0 && (
-          <Button
-            onClick={startFocus}
-            disabled={isInCooldown}
-            className={`shadow-[0_0_30px_-5px_rgba(255,255,255,0.15)] ${isInCooldown ? 'opacity-50 cursor-not-allowed' : ''}`}
-          >
-            <Play className="w-4 h-4 fill-current mr-2" />
-            {isInCooldown ? t.dashboard.inCooldown : t.dashboard.startFocusSession}
-          </Button>
+        {!isAdding && (activeTasks.length > 0 || (isInFocusRoom && sharedTasks.length > 0)) && (
+          isInFocusRoom && roomParticipants.length > 1 ? (
+            // In room: only host can start, and it starts for everyone
+            focusRoomService.isRoomHost() ? (
+              <Button
+                onClick={() => {
+                  focusRoomService.startFocusAll();
+                  startFocus();
+                }}
+                disabled={isInCooldown}
+                className={`shadow-[0_0_30px_-5px_rgba(255,255,255,0.15)] ${isInCooldown ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                <Users className="w-4 h-4 mr-2" />
+                {t.focusRooms?.startTogether || 'Start Together'}
+              </Button>
+            ) : (
+              <Button
+                disabled
+                className="opacity-50 cursor-not-allowed"
+              >
+                <Users className="w-4 h-4 mr-2" />
+                {t.focusRooms?.waitingForHost || 'Waiting for host...'}
+              </Button>
+            )
+          ) : (
+            // Not in room or alone: normal start
+            <Button
+              onClick={startFocus}
+              disabled={isInCooldown}
+              className={`shadow-[0_0_30px_-5px_rgba(255,255,255,0.15)] ${isInCooldown ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <Play className="w-4 h-4 fill-current mr-2" />
+              {isInCooldown ? t.dashboard.inCooldown : t.dashboard.startFocusSession}
+            </Button>
+          )
         )}
 
         {!isAdding && (
@@ -659,17 +1035,6 @@ const Dashboard: React.FC = () => {
           maxDays={30}
         />
       </div>
-
-      {/* Weekly Review Modal */}
-      <WeeklyReviewModal
-        isOpen={showWeeklyReview}
-        weekRange={formatWeekRange(Date.now())}
-        onSave={(reflection) => {
-          saveWeeklyReview(createWeeklyReview(reflection));
-          setShowWeeklyReview(false);
-        }}
-        onSkip={() => setShowWeeklyReview(false)}
-      />
     </div>
   );
 };
