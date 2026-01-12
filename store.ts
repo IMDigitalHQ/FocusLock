@@ -381,8 +381,10 @@ export const useStore = create<AppState>()(
             NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)
           ).catch(console.error);
 
-          // Cleanup device features (wake lock, fullscreen)
-          cleanupDeviceAfterFocus().catch(console.error);
+          // Cleanup device features (wake lock, fullscreen) - with delay to ensure UI renders first
+          setTimeout(() => {
+            cleanupDeviceAfterFocus().catch(console.error);
+          }, 100);
 
           // Persist to IndexedDB
           db.saveTasks(updatedTasks).catch(console.error);
@@ -428,8 +430,10 @@ export const useStore = create<AppState>()(
               NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
             ).catch(console.error);
 
-            // Cleanup device features (wake lock, fullscreen)
-            cleanupDeviceAfterFocus().catch(console.error);
+            // Cleanup device features (wake lock, fullscreen) - with delay to ensure UI renders first
+            setTimeout(() => {
+              cleanupDeviceAfterFocus().catch(console.error);
+            }, 100);
 
             // Persist to IndexedDB
             db.saveTasks(updatedTasks).catch(console.error);
@@ -675,8 +679,10 @@ export const useStore = create<AppState>()(
 
         set(newState);
 
-        // Cleanup device features
-        cleanupDeviceAfterFocus().catch(console.error);
+        // Cleanup device features - with delay to ensure UI renders first
+        setTimeout(() => {
+          cleanupDeviceAfterFocus().catch(console.error);
+        }, 100);
 
         // Persist to IndexedDB
         db.saveSessions(updatedSessions).catch(console.error);
@@ -758,8 +764,10 @@ export const useStore = create<AppState>()(
                 streaks: updatedStreaks,
               }).catch(console.error);
 
-              // Cleanup device features
-              cleanupDeviceAfterFocus().catch(console.error);
+              // Cleanup device features - with delay to ensure UI renders first
+              setTimeout(() => {
+                cleanupDeviceAfterFocus().catch(console.error);
+              }, 100);
             }
           }
         }
@@ -784,8 +792,10 @@ export const useStore = create<AppState>()(
 
         set(newState);
 
-        // Cleanup device features when exiting to dashboard
-        cleanupDeviceAfterFocus().catch(console.error);
+        // Cleanup device features when exiting to dashboard - with delay to ensure UI renders first
+        setTimeout(() => {
+          cleanupDeviceAfterFocus().catch(console.error);
+        }, 100);
 
         db.saveAppState({
           mode: newState.mode,
@@ -884,8 +894,10 @@ export const useStore = create<AppState>()(
           NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
         ).catch(console.error);
 
-        // Cleanup device features (wake lock, fullscreen)
-        cleanupDeviceAfterFocus().catch(console.error);
+        // Cleanup device features (wake lock, fullscreen) - with small delay to ensure UI renders first
+        setTimeout(() => {
+          cleanupDeviceAfterFocus().catch(console.error);
+        }, 100);
 
         // Persist to IndexedDB
         db.saveTasks(updatedTasks).catch(console.error);

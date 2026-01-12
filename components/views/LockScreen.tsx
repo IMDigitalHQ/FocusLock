@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useLocale } from '../../hooks/useLocale';
 import { usePictureInPicture } from '../../hooks/usePictureInPicture';
 import { useDeviceMotion } from '../../hooks/useDeviceMotion';
-import { requestFullscreen, exitFullscreen } from '../../lib/deviceIntegration';
+import { requestFullscreen } from '../../lib/deviceIntegration';
 import { getStrictnessConfig } from '../../lib/strictness';
 import { SubtaskList } from '../ui/SubtaskList';
 import { backgroundMusic } from '../../lib/backgroundMusic';
@@ -170,10 +170,8 @@ const LockScreen: React.FC = () => {
       console.warn('[LockScreen] Fullscreen denied:', err);
     });
 
-    // Cleanup: exit fullscreen when unmounting (leaving lock screen)
-    return () => {
-      exitFullscreen().catch(console.error);
-    };
+    // Note: Do NOT exit fullscreen on unmount - this causes black screen flicker
+    // Fullscreen cleanup is handled by cleanupDeviceAfterFocus() in store actions with proper delay
   }, []);
 
   // Background music control
@@ -444,14 +442,14 @@ const LockScreen: React.FC = () => {
           >
             {/* Minimalist dimmed display - only minutes */}
             <motion.div
-              animate={{ opacity: [0.3, 0.5, 0.3] }}
+              animate={{ opacity: [0.5, 0.7, 0.5] }}
               transition={{ duration: 4, repeat: Infinity }}
               className="text-center"
             >
-              <div className="text-8xl font-extralight text-zinc-600 tabular-nums">
+              <div className="text-8xl font-extralight text-zinc-500 tabular-nums">
                 {Math.floor(elapsedMs / 60000)}
               </div>
-              <div className="text-xl font-light text-zinc-700 mt-2">
+              <div className="text-xl font-light text-zinc-600 mt-2">
                 min
               </div>
             </motion.div>

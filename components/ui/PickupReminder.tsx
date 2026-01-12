@@ -23,18 +23,20 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
     const showStartTimeRef = useRef<number>(0);
     const lastPickupCountRef = useRef<number>(0);
 
-    // Trigger show when visible becomes true OR pickupCount changes (new pickup event)
+    // Track pickup count changes to detect new pickup events
     useEffect(() => {
         // Check if this is a new pickup event (pickupCount increased)
         const isNewPickup = pickupCount > lastPickupCountRef.current;
-        lastPickupCountRef.current = pickupCount;
 
-        if (visible || isNewPickup) {
-            // Always set show to true and record the start time
+        if (isNewPickup) {
+            console.log('[PickupReminder] New pickup detected, pickupCount:', pickupCount, 'previous:', lastPickupCountRef.current);
+
+            // Update the ref BEFORE triggering the show
+            lastPickupCountRef.current = pickupCount;
+
+            // Always show and reset the timer on new pickup
             setShow(true);
             showStartTimeRef.current = Date.now();
-
-            console.log('[PickupReminder] Showing reminder, pickupCount:', pickupCount);
 
             // Trigger vibration to get attention
             if ('vibrate' in navigator) {
@@ -51,7 +53,26 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
 
             return () => clearTimeout(timer);
         }
-    }, [visible, pickupCount, onDismiss]);
+    }, [pickupCount, onDismiss]);
+
+    // Separate effect for visibility-controlled show (e.g., initial mount with visible=true)
+    useEffect(() => {
+        if (visible && !show && lastPickupCountRef.current === 0) {
+            setShow(true);
+            showStartTimeRef.current = Date.now();
+
+            console.log('[PickupReminder] Showing reminder via visible prop');
+
+            // Auto-dismiss after 4 seconds
+            const timer = setTimeout(() => {
+                console.log('[PickupReminder] Auto-dismissing after timeout');
+                setShow(false);
+                onDismiss?.();
+            }, 4000);
+
+            return () => clearTimeout(timer);
+        }
+    }, [visible, show, onDismiss]);
 
     // Dismiss when phone goes back to flat, but only after minimum display time
     useEffect(() => {

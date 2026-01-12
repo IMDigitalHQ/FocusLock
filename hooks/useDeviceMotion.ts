@@ -73,29 +73,31 @@ export function useDeviceMotion(
         // For iOS, we need to test by adding a listener
         // If permission wasn't granted, the events won't fire
         if (typeof (window.DeviceMotionEvent as any).requestPermission === 'function') {
-            // iOS - test if events fire
-            let eventFired = false;
+            // iOS - test if events fire by listening for any motion event
+            // Keep listening until we get an event (permission might work but phone was still)
             const testHandler = () => {
-                eventFired = true;
+                console.log('[DeviceMotion] Permission confirmed - event received');
                 setHasPermission(true);
             };
 
-            window.addEventListener('devicemotion', testHandler, { once: true });
+            window.addEventListener('devicemotion', testHandler);
 
-            // If no event fires within 500ms, assume permission not granted yet
+            // Give it a longer window since phone might be stationary
             const timeout = setTimeout(() => {
-                if (!eventFired) {
-                    window.removeEventListener('devicemotion', testHandler);
-                    // Permission might be null (not requested) or denied
+                // After 2 seconds, if no events, try to set permission anyway if not denied
+                // The events might just not be firing because phone is very still
+                if (hasPermission === null) {
+                    console.log('[DeviceMotion] No events after 2s, assuming permission granted (phone may be still)');
+                    setHasPermission(true);
                 }
-            }, 500);
+            }, 2000);
 
             return () => {
                 clearTimeout(timeout);
                 window.removeEventListener('devicemotion', testHandler);
             };
         }
-    }, [isEnabled, isSupported]);
+    }, [isEnabled, isSupported, hasPermission]);
 
     // Request permission (iOS 13+)
     const requestPermission = useCallback(async (): Promise<boolean> => {
@@ -130,7 +132,11 @@ export function useDeviceMotion(
 
     // Handle device orientation (to detect flat vs upright)
     useEffect(() => {
-        if (!isEnabled || !isSupported || hasPermission !== true) return;
+        // Allow running even if hasPermission is null - events simply won't fire if not permitted
+        // This fixes the race condition where we need events to confirm permission
+        if (!isEnabled || !isSupported || hasPermission === false) return;
+
+        console.log('[DeviceMotion] Setting up orientation listener, hasPermission:', hasPermission);
 
         const handleOrientation = (event: DeviceOrientationEvent) => {
             const beta = event.beta || 0; // -180 to 180, 0 = flat face up
@@ -163,7 +169,11 @@ export function useDeviceMotion(
 
     // Handle device motion (to detect pickup acceleration)
     useEffect(() => {
-        if (!isEnabled || !isSupported || hasPermission !== true) return;
+        // Allow running even if hasPermission is null - events simply won't fire if not permitted
+        // This fixes the race condition where we need events to confirm permission
+        if (!isEnabled || !isSupported || hasPermission === false) return;
+
+        console.log('[DeviceMotion] Setting up motion listener, hasPermission:', hasPermission);
 
         const handleMotion = (event: DeviceMotionEvent) => {
             const acc = event.accelerationIncludingGravity;
