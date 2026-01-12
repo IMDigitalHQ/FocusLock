@@ -382,50 +382,98 @@ export const useStore = create<AppState>()(
             focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime);
           }
         } else {
-          // No break earned (too short), keep locked, start new tracking session immediately.
-          const newSessionId = uuidv4();
-          const newSession: FocusSession = {
-            id: newSessionId,
-            startTime: now,
-            tasksCompleted: 0,
-            durationSeconds: 0,
-            integrityLevelAtStart: newIntegrityLevel,
-          };
+          // No break earned (too short)
+          // Check if there are more tasks to do (exclude completed tasks and subtasks)
+          const remainingTasks = updatedTasks.filter(t => !t.completedAt && !t.isSubtask);
 
-          const newState = {
-            tasks: updatedTasks,
-            sessions: [...updatedSessions, newSession],
-            mode: AppMode.LOCKED,
-            currentSessionId: newSessionId,
-            lastFocusDuration: sessionDurationMs,
-            focusIntegrityLevel: newIntegrityLevel,
-            consecutiveSuccesses: newConsecutiveSuccesses,
-            streaks: updatedStreaks,
-          };
+          if (remainingTasks.length === 0) {
+            // No more tasks - exit to dashboard
+            const newState = {
+              tasks: updatedTasks,
+              sessions: updatedSessions,
+              mode: AppMode.IDLE,
+              currentSessionId: null,
+              currentTaskId: null,
+              lastFocusDuration: sessionDurationMs,
+              focusIntegrityLevel: newIntegrityLevel,
+              consecutiveSuccesses: newConsecutiveSuccesses,
+              streaks: updatedStreaks,
+            };
 
-          set(newState);
+            set(newState);
 
-          // Device Feedback - No break, stay locked
-          const durationMin = Math.floor(sessionDurationMs / 60000);
-          notify(
-            NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
-          ).catch(console.error);
+            // Device Feedback - Task complete, no more tasks
+            const durationMin = Math.floor(sessionDurationMs / 60000);
+            notify(
+              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
+            ).catch(console.error);
 
-          // Persist to IndexedDB
-          db.saveTasks(updatedTasks).catch(console.error);
-          db.saveSessions([...updatedSessions, newSession]).catch(console.error);
-          db.saveAppState({
-            mode: newState.mode,
-            currentSessionId: newState.currentSessionId,
-            lastFocusDuration: newState.lastFocusDuration,
-            focusIntegrityLevel: newState.focusIntegrityLevel,
-            consecutiveSuccesses: newState.consecutiveSuccesses,
-          }).catch(console.error);
+            // Cleanup device features (wake lock, fullscreen)
+            cleanupDeviceAfterFocus().catch(console.error);
 
-          // Update focus room if in a room - still locked, new session started
-          if (focusRoomService.isInRoom()) {
-            const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-            focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null);
+            // Persist to IndexedDB
+            db.saveTasks(updatedTasks).catch(console.error);
+            db.saveSessions(updatedSessions).catch(console.error);
+            db.saveAppState({
+              mode: newState.mode,
+              currentSessionId: newState.currentSessionId,
+              currentTaskId: newState.currentTaskId,
+              lastFocusDuration: newState.lastFocusDuration,
+              focusIntegrityLevel: newState.focusIntegrityLevel,
+              consecutiveSuccesses: newState.consecutiveSuccesses,
+            }).catch(console.error);
+
+            // Update focus room if in a room
+            if (focusRoomService.isInRoom()) {
+              const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+              focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+            }
+          } else {
+            // More tasks available - keep locked, start new tracking session immediately
+            const newSessionId = uuidv4();
+            const newSession: FocusSession = {
+              id: newSessionId,
+              startTime: now,
+              tasksCompleted: 0,
+              durationSeconds: 0,
+              integrityLevelAtStart: newIntegrityLevel,
+            };
+
+            const newState = {
+              tasks: updatedTasks,
+              sessions: [...updatedSessions, newSession],
+              mode: AppMode.LOCKED,
+              currentSessionId: newSessionId,
+              lastFocusDuration: sessionDurationMs,
+              focusIntegrityLevel: newIntegrityLevel,
+              consecutiveSuccesses: newConsecutiveSuccesses,
+              streaks: updatedStreaks,
+            };
+
+            set(newState);
+
+            // Device Feedback - No break, stay locked
+            const durationMin = Math.floor(sessionDurationMs / 60000);
+            notify(
+              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
+            ).catch(console.error);
+
+            // Persist to IndexedDB
+            db.saveTasks(updatedTasks).catch(console.error);
+            db.saveSessions([...updatedSessions, newSession]).catch(console.error);
+            db.saveAppState({
+              mode: newState.mode,
+              currentSessionId: newState.currentSessionId,
+              lastFocusDuration: newState.lastFocusDuration,
+              focusIntegrityLevel: newState.focusIntegrityLevel,
+              consecutiveSuccesses: newState.consecutiveSuccesses,
+            }).catch(console.error);
+
+            // Update focus room if in a room - still locked, new session started
+            if (focusRoomService.isInRoom()) {
+              const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+              focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null);
+            }
           }
         }
       },
@@ -719,6 +767,77 @@ export const useStore = create<AppState>()(
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
         }).catch(console.error);
+      },
+
+      finishEarlyAndExit: (taskId) => {
+        const now = Date.now();
+        const state = get();
+        const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
+        const notify = get().notifyIfEnabled;
+
+        // 1. Calculate Duration
+        let sessionDurationMs = 0;
+        if (currentSession) {
+          sessionDurationMs = now - currentSession.startTime;
+        }
+
+        // 2. Update Task as completed
+        const updatedTasks = state.tasks.map((t) =>
+          t.id === taskId ? { ...t, completedAt: now } : t
+        );
+
+        // 3. Update Session History - mark as NOT successful (early finish)
+        const updatedSessions = state.sessions.map(s =>
+          s.id === state.currentSessionId
+            ? {
+              ...s,
+              endTime: now,
+              durationSeconds: Math.floor(sessionDurationMs / 1000),
+              tasksCompleted: s.tasksCompleted + 1,
+              wasSuccessful: false, // Early finish is not a success
+            }
+            : s
+        );
+
+        // 4. Exit to dashboard (no new session)
+        const newState = {
+          tasks: updatedTasks,
+          sessions: updatedSessions,
+          mode: AppMode.IDLE,
+          currentSessionId: null,
+          currentTaskId: null,
+          unlockEndTime: null,
+          lastFocusDuration: sessionDurationMs,
+        };
+
+        set(newState);
+
+        // Device Feedback
+        triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
+        const durationMin = Math.floor(sessionDurationMs / 60000);
+        notify(
+          NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
+        ).catch(console.error);
+
+        // Cleanup device features (wake lock, fullscreen)
+        cleanupDeviceAfterFocus().catch(console.error);
+
+        // Persist to IndexedDB
+        db.saveTasks(updatedTasks).catch(console.error);
+        db.saveSessions(updatedSessions).catch(console.error);
+        db.saveAppState({
+          mode: newState.mode,
+          currentSessionId: newState.currentSessionId,
+          currentTaskId: newState.currentTaskId,
+          unlockEndTime: newState.unlockEndTime,
+          lastFocusDuration: newState.lastFocusDuration,
+        }).catch(console.error);
+
+        // Update focus room if in a room
+        if (focusRoomService.isInRoom()) {
+          const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+        }
       },
 
       // --- Settings Actions ---

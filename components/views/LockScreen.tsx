@@ -25,6 +25,7 @@ const LockScreen: React.FC = () => {
     completeTask,
     enterEmergency,
     exitToDashboard,
+    finishEarlyAndExit,
     musicEnabled,
     musicVolume,
     activeSubtaskId,
@@ -89,8 +90,12 @@ const LockScreen: React.FC = () => {
   useEffect(() => {
     if (!currentSession) return;
 
-    // Update ticker
-    const update = () => {
+    let animationFrameId: number;
+    let intervalId: number;
+
+    // Update function that always calculates exact elapsed time
+    const updateTime = () => {
+      // Always calculate from the actual start time to prevent drift/jumping
       const elapsed = Date.now() - currentSession.startTime;
       setElapsedMs(elapsed);
 
@@ -122,9 +127,24 @@ const LockScreen: React.FC = () => {
         );
       }
     };
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
+
+    // Smooth updates using requestAnimationFrame (60fps when tab is active)
+    const animate = () => {
+      updateTime();
+      animationFrameId = requestAnimationFrame(animate);
+    };
+
+    // Fallback interval for when tab is in background (ensures updates continue)
+    intervalId = window.setInterval(updateTime, 200);
+    
+    // Start both mechanisms
+    updateTime(); // Initial update
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      clearInterval(intervalId);
+    };
   }, [currentSession, pip.isOpen, pip.updateContent, activeTask, subtasks, strictnessConfig.minFocusMinutes, t.lockScreen.breakTimeEarned]);
 
   // When PiP sluit, herstel fullscreen (alleen in LOCKED modus)
@@ -167,7 +187,7 @@ const LockScreen: React.FC = () => {
         backgroundMusic.fadeOut(1000).catch(console.error);
       }
     };
-  }, [musicEnabled, musicVolume]);
+  }, [musicEnabled]);
 
   // Toggle music play/pause
   const toggleMusic = () => {
@@ -423,20 +443,29 @@ const LockScreen: React.FC = () => {
                     <Music className="w-4 h-4 text-zinc-400" />
                     <span className="text-sm font-light text-zinc-300">{t?.music?.title || 'Focus Music'}</span>
                   </div>
-                  <button
-                    onClick={toggleMusic}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
-                      ? 'bg-zinc-700 hover:bg-zinc-600'
-                      : 'bg-zinc-800 hover:bg-zinc-700'
-                      }`}
-                    aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
-                  >
-                    {musicEnabled && isPlaying ? (
-                      <Volume2 className="w-4 h-4 text-zinc-300" />
-                    ) : (
-                      <VolumeX className="w-4 h-4 text-zinc-500" />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={toggleMusic}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
+                        ? 'bg-zinc-700 hover:bg-zinc-600'
+                        : 'bg-zinc-800 hover:bg-zinc-700'
+                        }`}
+                      aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
+                    >
+                      {musicEnabled && isPlaying ? (
+                        <Volume2 className="w-4 h-4 text-zinc-300" />
+                      ) : (
+                        <VolumeX className="w-4 h-4 text-zinc-500" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setShowMusicControls(false)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 transition-colors"
+                      aria-label="Close"
+                    >
+                      <span className="text-zinc-400 text-lg leading-none">×</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Track Selection */}
@@ -569,21 +598,26 @@ const LockScreen: React.FC = () => {
           <div className="text-7xl font-light font-mono text-zinc-100 tracking-tighter tabular-nums">
             {formatTime(elapsedMs)}
           </div>
-          <div className="flex items-center gap-3 mt-4">
-            <h2 className="text-lg text-zinc-500 font-light text-center max-w-[80%]">
-              {activeTask.title}
-            </h2>
-            {availableTasks.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowTaskSwitcher(true)}
-                className="text-zinc-700 hover:text-zinc-500 transition-colors"
-                aria-label={t?.taskSwitcher?.switchTask || 'Switch task'}
-                title={t?.taskSwitcher?.switchTask || 'Switch task'}
-              >
-                <RefreshCw className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            )}
+          <div className="flex flex-col items-center gap-2 mt-4">
+            <div className="flex items-center gap-3">
+              <h2 className="text-lg text-zinc-500 font-light text-center max-w-[80%]">
+                {activeTask.title}
+              </h2>
+              {availableTasks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowTaskSwitcher(true)}
+                  className="text-zinc-700 hover:text-zinc-500 transition-colors"
+                  aria-label={t?.taskSwitcher?.switchTask || 'Switch task'}
+                  title={t?.taskSwitcher?.switchTask || 'Switch task'}
+                >
+                  <RefreshCw className="w-4 h-4" strokeWidth={1.5} />
+                </button>
+              )}
+            </div>
+            <div className="text-xs text-zinc-700 font-mono">
+              {activeTask.durationMinutes} min {t?.lockScreen?.planned || 'gepland'}
+            </div>
           </div>
         </div>
 
@@ -633,8 +667,23 @@ const LockScreen: React.FC = () => {
       <div className="z-10 w-full space-y-4">
         {/* Adjust button styling based on 'short task' status to lower importance */}
         <SliderButton
-          label={passedTaskDuration ? t.lockScreen.completeTask : t.lockScreen.finishEarly}
-          onComplete={() => completeTask(activeTask.id)}
+          key={`${activeTask.id}-${currentSessionId}`}
+          label={
+            !allSubtasksCompleted
+              ? t.lockScreen.completeSubtasksFirst
+              : passedTaskDuration
+                ? t.lockScreen.completeTask
+                : t.lockScreen.finishEarly
+          }
+          onComplete={() => {
+            // If finishing early (before task duration), force exit to dashboard
+            if (!passedTaskDuration) {
+              finishEarlyAndExit(activeTask.id);
+            } else {
+              // Normal completion
+              completeTask(activeTask.id);
+            }
+          }}
           disabled={!allSubtasksCompleted}
           className={passedTaskDuration ? "shadow-2xl shadow-zinc-900 border-zinc-700" : "opacity-80"}
         />

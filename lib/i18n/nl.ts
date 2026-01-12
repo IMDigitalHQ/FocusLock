@@ -87,12 +87,14 @@ export const nl: Translation = {
     earningBreakTime: 'Je verdient 30% van focustijd als pauze',
     completeTask: 'Taak Voltooien',
     finishEarly: 'Vroegtijdig Afronden',
+    completeSubtasksFirst: 'Eerst Subtaken Voltooien',
     emergencyExit: 'Nooduitgang',
     focusMinutesForBreak: 'Focus 15m+ om pauzetijd te verdienen',
     thresholdLabel: '15m',
     goalLabel: 'Doel',
     minForBreak: 'min voor pauze',
     minNeededForBreak: 'min nodig voor pauze',
+    planned: 'gepland',
   },
 
   // Task Switcher
@@ -315,6 +317,8 @@ export const nl: Translation = {
     clearReviewed: 'Bekeken wissen',
     reviewLater: 'Bekijk deze na je sessie',
     tooltip: 'Leg snel een gedachte vast',
+    save: 'Opslaan',
+    hint: 'Druk op Enter of klik Opslaan',
   },
 
   completedTasks: {

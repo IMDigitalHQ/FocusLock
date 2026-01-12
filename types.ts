@@ -103,6 +103,7 @@ export interface AppState {
   checkUnlockStatus: () => void;
   reduceUnlockTime: (ms: number) => void;
   exitToDashboard: () => void;
+  finishEarlyAndExit: (taskId: string) => void;
 
   // Settings Actions
   setWakeLockEnabled: (enabled: boolean) => void;

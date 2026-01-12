@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Zap } from 'lucide-react';
+import { X, Zap, Check } from 'lucide-react';
 import { useStore } from '../../store';
 import { useLocale } from '../../hooks/useLocale';
 
@@ -94,12 +94,13 @@ export const ThoughtDumpInput: React.FC<ThoughtDumpInputProps> = ({ isOpen, onCl
                                         initial={{ opacity: 1 }}
                                         exit={{ opacity: 0 }}
                                         onSubmit={handleSubmit}
+                                        className="space-y-3"
                                     >
                                         {/* Header */}
-                                        <div className="flex items-center justify-between mb-3">
+                                        <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                                 <Zap className="w-4 h-4 text-amber-500" />
-                                                <span className="text-xs text-zinc-500 uppercase tracking-wider font-mono">
+                                                <span className="text-sm text-zinc-300 font-light">
                                                     {t?.thoughtDump?.capture || 'Capture Thought'}
                                                 </span>
                                             </div>
@@ -113,19 +114,34 @@ export const ThoughtDumpInput: React.FC<ThoughtDumpInputProps> = ({ isOpen, onCl
                                         </div>
 
                                         {/* Input */}
-                                        <input
-                                            ref={inputRef}
-                                            type="text"
+                                        <textarea
+                                            ref={inputRef as any}
                                             value={value}
                                             onChange={(e) => setValue(e.target.value)}
                                             onKeyDown={handleKeyDown}
                                             placeholder={t?.thoughtDump?.placeholder || "What's on your mind?"}
-                                            className="w-full bg-zinc-800/50 border border-zinc-700 rounded-xl px-4 py-3 text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-600 transition-colors"
+                                            className="w-full bg-zinc-800/50 border border-zinc-700 rounded-xl px-4 py-3 text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-600 transition-colors resize-none"
                                             autoComplete="off"
+                                            rows={3}
                                         />
 
+                                        {/* Actions */}
+                                        <div className="flex items-center justify-between gap-3">
+                                            <p className="text-[10px] text-zinc-600 flex-1">
+                                                {t?.thoughtDump?.hint || 'Press Enter or click Save'}
+                                            </p>
+                                            <button
+                                                type="submit"
+                                                disabled={!value.trim()}
+                                                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:bg-zinc-800 disabled:text-zinc-600 text-zinc-950 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 disabled:cursor-not-allowed"
+                                            >
+                                                <Check size={14} />
+                                                {t?.thoughtDump?.save || 'Save'}
+                                            </button>
+                                        </div>
+
                                         {/* Helper text */}
-                                        <p className="text-[10px] text-zinc-600 mt-2 text-center">
+                                        <p className="text-[10px] text-zinc-600 text-center pt-1">
                                             {t?.thoughtDump?.reviewLater || 'Review these after your session'}
                                         </p>
                                     </motion.form>

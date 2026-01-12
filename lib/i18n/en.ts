@@ -85,12 +85,13 @@ export const en = {
     earningBreakTime: 'Earning 30% of focus time as break',
     completeTask: 'Complete Task',
     finishEarly: 'Finish Early',
+    completeSubtasksFirst: 'Complete Subtasks First',
     emergencyExit: 'Emergency Exit',
     focusMinutesForBreak: 'Focus 15m+ to earn break time',
     thresholdLabel: '15m',
     goalLabel: 'Goal',
     minForBreak: 'min for break',
-    minNeededForBreak: 'min needed for break',
+    minNeededForBreak: 'min needed for break',    planned: 'planned',    planned: 'planned',
   },
 
   // Task Switcher
@@ -313,6 +314,8 @@ export const en = {
     clearReviewed: 'Clear reviewed',
     reviewLater: 'Review these after your session',
     tooltip: 'Quick capture a thought',
+    save: 'Save',
+    hint: 'Press Enter or click Save',
   },
 
   // Completed Tasks
