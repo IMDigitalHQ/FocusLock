@@ -42,7 +42,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setSubmitStatus(null);
 
     try {
-      const response = await fetch('http://localhost:3000/api/bug-report', {
+      // Use relative URL for production, or localhost for development
+      const apiUrl = window.location.hostname === 'localhost'
+        ? 'http://localhost:4173/api/bug-report'
+        : '/api/bug-report';
+      const response = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -208,8 +212,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               type="button"
               onClick={() => setTheme('light')}
               className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'light'
-                  ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
+                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               aria-label="Light mode"
               title="Light mode"
@@ -223,8 +227,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               type="button"
               onClick={() => setTheme('dark')}
               className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'dark'
-                  ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
+                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               aria-label="Dark mode"
               title="Dark mode"
@@ -238,8 +242,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               type="button"
               onClick={() => setTheme('system')}
               className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'system'
-                  ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
+                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               aria-label="System mode"
               title="System mode"
@@ -261,8 +265,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               type="button"
               onClick={() => setLocale('en' as Locale)}
               className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${locale === 'en'
-                  ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
+                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               aria-label="English"
               title="English"
@@ -276,8 +280,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               type="button"
               onClick={() => setLocale('nl' as Locale)}
               className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${locale === 'nl'
-                  ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
+                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
                 }`}
               aria-label="Nederlands"
               title="Nederlands"
