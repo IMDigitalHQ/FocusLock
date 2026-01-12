@@ -13,6 +13,8 @@ export const en = {
     systemMode: 'System',
     wakeLock: 'Screen Wake Lock',
     wakeLockDescription: 'Keep screen awake during focus sessions',
+    screenDimmer: 'Screen Dimmer',
+    screenDimmerDescription: 'Dim screen after inactivity to save battery',
     notificationsTitle: 'Notifications',
     notificationsActionLabel: 'Enable notifications',
     notificationsBody: 'You will now receive focus session notifications',

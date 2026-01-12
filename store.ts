@@ -179,6 +179,7 @@ export const useStore = create<AppState>()(
       suggestedFocusDuration: null,
       pickupDetectionEnabled: false, // Disabled by default
       notificationsEnabled: false, // Disabled by default - user must grant permission
+      screenDimmerEnabled: true, // Default: enabled when wake lock is on
 
       // Focus Patterns
       dismissedInsights: [],
@@ -1070,6 +1071,10 @@ export const useStore = create<AppState>()(
 
       setNotificationsEnabled: (enabled) => {
         set({ notificationsEnabled: enabled });
+      },
+
+      setScreenDimmerEnabled: (enabled) => {
+        set({ screenDimmerEnabled: enabled });
       },
 
       // --- Task Chunking Actions ---

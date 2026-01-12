@@ -73,6 +73,7 @@ export interface AppState {
   suggestedFocusDuration: number | null; // Minutes, calculated dynamically
   pickupDetectionEnabled: boolean; // Phone pickup detection during focus
   notificationsEnabled: boolean; // Push notifications for focus sessions
+  screenDimmerEnabled: boolean; // Screen dimmer for lock screen (saves battery)
 
   // Focus Patterns - insights (shown 1-2 at a time)
   dismissedInsights: string[]; // IDs of insights user has dismissed
@@ -111,6 +112,7 @@ export interface AppState {
   setMusicVolume: (volume: number) => void;
   setPickupDetectionEnabled: (enabled: boolean) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
+  setScreenDimmerEnabled: (enabled: boolean) => void;
 
   // Task Chunking Actions
   generateSubtasks: (taskId: string, subtaskTitles: string[]) => void;

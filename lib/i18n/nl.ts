@@ -15,6 +15,8 @@ export const nl: Translation = {
     systemMode: 'Systeem',
     wakeLock: 'Scherm Actief Houden',
     wakeLockDescription: 'Houd scherm wakker tijdens focussessies',
+    screenDimmer: 'Scherm Dimmer',
+    screenDimmerDescription: 'Dim scherm na inactiviteit om batterij te besparen',
     notificationsTitle: 'Meldingen',
     notificationsActionLabel: 'Meldingen inschakelen',
     notificationsBody: 'Je ontvangt nu meldingen voor focussessies',

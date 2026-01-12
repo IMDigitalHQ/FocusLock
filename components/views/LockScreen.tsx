@@ -35,6 +35,8 @@ const LockScreen: React.FC = () => {
     setMusicVolume,
     pickupDetectionEnabled,
     switchTask,
+    wakeLockEnabled,
+    screenDimmerEnabled,
   } = useStore();
   const { t } = useLocale();
 
@@ -68,6 +70,11 @@ const LockScreen: React.FC = () => {
 
   // Task Switcher
   const [showTaskSwitcher, setShowTaskSwitcher] = useState(false);
+
+  // Screen Dimmer (screensaver mode)
+  const [isDimmed, setIsDimmed] = useState(false);
+  const dimmerTimeoutRef = useRef<number | null>(null);
+  const DIMMER_TIMEOUT_MS = 60 * 1000; // 60 seconds of inactivity
 
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
@@ -136,7 +143,7 @@ const LockScreen: React.FC = () => {
 
     // Fallback interval for when tab is in background (ensures updates continue)
     intervalId = window.setInterval(updateTime, 200);
-    
+
     // Start both mechanisms
     updateTime(); // Initial update
     animationFrameId = requestAnimationFrame(animate);
@@ -313,14 +320,98 @@ const LockScreen: React.FC = () => {
   // Get all available tasks to switch to (exclude completed tasks and subtasks, and current task)
   const availableTasks = tasks.filter(t => !t.completedAt && !t.isSubtask && t.id !== activeTask?.id);
 
-  // Handle task switch
   const handleSwitchTask = (taskId: string) => {
     switchTask(taskId);
     setShowTaskSwitcher(false);
   };
 
+  // Screen Dimmer Logic - only when both wakeLock and screenDimmer are enabled
+  const shouldDim = wakeLockEnabled && screenDimmerEnabled;
+
+  const resetDimmerTimeout = useCallback(() => {
+    if (!shouldDim) return;
+
+    // Clear existing timeout
+    if (dimmerTimeoutRef.current) {
+      window.clearTimeout(dimmerTimeoutRef.current);
+    }
+
+    // Reset dimmed state
+    setIsDimmed(false);
+
+    // Set new timeout
+    dimmerTimeoutRef.current = window.setTimeout(() => {
+      setIsDimmed(true);
+    }, DIMMER_TIMEOUT_MS);
+  }, [shouldDim]);
+
+  // Handle user interaction to wake screen
+  const handleWakeScreen = useCallback(() => {
+    if (isDimmed) {
+      setIsDimmed(false);
+    }
+    resetDimmerTimeout();
+  }, [isDimmed, resetDimmerTimeout]);
+
+  // Setup dimmer timeout and event listeners
+  useEffect(() => {
+    if (!shouldDim) {
+      setIsDimmed(false);
+      return;
+    }
+
+    // Start the dimmer timeout
+    resetDimmerTimeout();
+
+    // Add event listeners for user interaction
+    const events = ['touchstart', 'touchmove', 'click', 'mousemove', 'keydown'];
+    events.forEach(event => {
+      document.addEventListener(event, handleWakeScreen, { passive: true });
+    });
+
+    return () => {
+      // Cleanup
+      if (dimmerTimeoutRef.current) {
+        window.clearTimeout(dimmerTimeoutRef.current);
+      }
+      events.forEach(event => {
+        document.removeEventListener(event, handleWakeScreen);
+      });
+    };
+  }, [shouldDim, handleWakeScreen, resetDimmerTimeout]);
+
   return (
-    <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950">
+    <div
+      className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950 relative"
+      onClick={isDimmed ? handleWakeScreen : undefined}
+    >
+      {/* Screen Dimmer Overlay */}
+      <AnimatePresence>
+        {isDimmed && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1 }}
+            className="absolute inset-0 bg-zinc-950 z-50 flex flex-col items-center justify-center cursor-pointer"
+          >
+            {/* Minimalist dimmed display - only minutes */}
+            <motion.div
+              animate={{ opacity: [0.3, 0.5, 0.3] }}
+              transition={{ duration: 4, repeat: Infinity }}
+              className="text-center"
+            >
+              <div className="text-8xl font-extralight text-zinc-600 tabular-nums">
+                {Math.floor(elapsedMs / 60000)}
+              </div>
+              <div className="text-xl font-light text-zinc-700 mt-2">
+                min
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Phone Pickup Reminder */}
       <PickupReminder
         visible={showPickupReminder}
