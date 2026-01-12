@@ -21,12 +21,12 @@ interface PickupCallback {
 }
 
 // Detection thresholds
-const ACCELERATION_THRESHOLD = 10; // Total acceleration to trigger detection (relaxed from 11)
-const ORIENTATION_CHANGE_THRESHOLD = 30; // Degrees change from flat (relaxed from 45)
-const DEBOUNCE_MS = 3000; // Minimum time between detections (reduced from 5000)
-const DETECTION_WINDOW_MS = 4000; // Time window for pickup pattern (increased from 2000)
-const UPRIGHT_ANGLE_MIN = 30; // Minimum angle to consider "upright" (relaxed)
-const UPRIGHT_ANGLE_MAX = 150; // Maximum angle to consider "upright" (relaxed)
+// Thresholds tuned to favor reliable detection when the phone goes from flat on a desk to being picked up
+const ACCELERATION_THRESHOLD = 8; // Sum of axis acceleration needed to count as movement
+const DEBOUNCE_MS = 3000; // Minimum time between detections
+const DETECTION_WINDOW_MS = 8000; // How long after leaving flat we still consider it a pickup
+const UPRIGHT_ANGLE_MIN = 25; // Minimum angle to consider "upright"
+const UPRIGHT_ANGLE_MAX = 155; // Maximum angle to consider "upright"
 
 /**
  * Custom hook for detecting phone pickup during focus sessions
@@ -43,8 +43,10 @@ export function useDeviceMotion(
 
     const lastPickupTime = useRef<number>(0);
     const lastFlatTime = useRef<number>(0);
+    const lastFlatExitTime = useRef<number>(0);
     const wasFlat = useRef<boolean>(false);
     const orientationBeta = useRef<number>(0);
+    const lastDebugUpdate = useRef<number>(0);
 
     // Debug state
     const [debugValues, setDebugValues] = useState({ acc: 0, beta: 0, flat: false, upright: false });
@@ -133,17 +135,24 @@ export function useDeviceMotion(
         const handleOrientation = (event: DeviceOrientationEvent) => {
             const beta = event.beta || 0; // -180 to 180, 0 = flat face up
             orientationBeta.current = beta;
+            const now = Date.now();
 
             // Check if phone is relatively flat (face up or down)
             const isFlat = Math.abs(beta) < 30 || Math.abs(beta) > 150;
+            const wasFlatBefore = wasFlat.current;
 
-            if (isFlat && !wasFlat.current) {
-                lastFlatTime.current = Date.now();
+            if (isFlat && !wasFlatBefore) {
+                lastFlatTime.current = now;
+            } else if (!isFlat && wasFlatBefore) {
+                // Leaving flat position – remember when this happened so we can detect a gentle pickup
+                lastFlatExitTime.current = now;
             }
             wasFlat.current = isFlat;
 
-            // limiting updates for performance
-            if (Math.random() > 0.9) {
+            // Throttled debug updates so dismissal logic can rely on fresh flat state
+            const shouldUpdateDebug = (now - lastDebugUpdate.current) > 150 || wasFlatBefore !== isFlat;
+            if (shouldUpdateDebug) {
+                lastDebugUpdate.current = now;
                 setDebugValues(d => ({ ...d, beta, flat: isFlat }));
             }
         };
@@ -172,26 +181,30 @@ export function useDeviceMotion(
             // 3. Enough time has passed since last detection (debounce)
 
             const isSignificantMovement = totalAcceleration > ACCELERATION_THRESHOLD;
+            const recentlyLeftFlat = (now - lastFlatExitTime.current) < DETECTION_WINDOW_MS;
             const wasRecentlyFlat = (now - lastFlatTime.current) < DETECTION_WINDOW_MS;
             const isNowUpright = Math.abs(orientationBeta.current) > UPRIGHT_ANGLE_MIN &&
                 Math.abs(orientationBeta.current) < UPRIGHT_ANGLE_MAX;
             const notDebounced = (now - lastPickupTime.current) > DEBOUNCE_MS;
 
-            // Trigger when phone is upright AND (moving OR was recently picked up from flat position)
-            const shouldTrigger = notDebounced && isNowUpright && (isSignificantMovement || wasRecentlyFlat);
+            // Trigger when the phone just left a flat surface and is now upright (even with gentle movement)
+            const orientationPickup = recentlyLeftFlat && isNowUpright;
+            // Or when there is notable motion while moving from flat towards upright
+            const motionPickup = isNowUpright && isSignificantMovement && (recentlyLeftFlat || wasRecentlyFlat);
 
-            if (shouldTrigger) {
+            if (notDebounced && (orientationPickup || motionPickup)) {
                 lastPickupTime.current = now;
-                const newCount = pickupCount + 1;
-                setPickupCount(newCount);
-
-                if (onPickup) {
-                    onPickup(newCount);
-                }
+                setPickupCount(prev => {
+                    const newCount = prev + 1;
+                    if (onPickup) {
+                        onPickup(newCount);
+                    }
+                    return newCount;
+                });
             }
 
             // Update debug values (throttled)
-            if (Math.random() > 0.8) {
+            if (Math.random() > 0.7) {
                 setDebugValues(d => ({
                     ...d,
                     acc: totalAcceleration,
@@ -202,7 +215,7 @@ export function useDeviceMotion(
 
         window.addEventListener('devicemotion', handleMotion);
         return () => window.removeEventListener('devicemotion', handleMotion);
-    }, [isEnabled, isSupported, hasPermission, pickupCount, onPickup]);
+    }, [isEnabled, isSupported, hasPermission, onPickup]);
 
     return {
         isSupported,

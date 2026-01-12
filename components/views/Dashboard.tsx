@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic, Users } from 'lucide-react';
+import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic, Users, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
@@ -1056,8 +1056,8 @@ const Dashboard: React.FC = () => {
               <Plus className="w-5 h-5" /> {activeTasks.length === 0 ? t.dashboard.addFirstTask : t.dashboard.addTask}
             </Button>
             {voiceSupported && (
-              <Button variant="secondary" onClick={() => setShowVoiceAssistant(true)} className="w-18 flex-shrink-0">
-                <Mic className="w-6 h-6" />
+              <Button variant="secondary" onClick={() => setShowVoiceAssistant(true)} className="w-18 flex-shrink-0" title="Slimme taak invoer">
+                <Sparkles className="w-5 h-5" />
               </Button>
             )}
           </div>

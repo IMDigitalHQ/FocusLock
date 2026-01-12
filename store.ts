@@ -814,7 +814,11 @@ export const useStore = create<AppState>()(
           t.id === taskId ? { ...t, completedAt: now } : t
         );
 
-        // 3. Update Session History - mark as NOT successful (early finish)
+        // 3. Get current strictness configuration and check if session was successful
+        const strictnessConfig = getStrictnessConfig(state.focusIntegrityLevel);
+        const wasSuccessful = isSessionSuccessful(sessionDurationMs, strictnessConfig);
+
+        // 4. Update Session History - mark based on actual performance
         const updatedSessions = state.sessions.map(s =>
           s.id === state.currentSessionId
             ? {
@@ -822,12 +826,41 @@ export const useStore = create<AppState>()(
               endTime: now,
               durationSeconds: Math.floor(sessionDurationMs / 1000),
               tasksCompleted: s.tasksCompleted + 1,
-              wasSuccessful: false, // Early finish is not a success
+              wasSuccessful, // Success based on duration, not on early exit
+              integrityLevelAtStart: state.focusIntegrityLevel
             }
             : s
         );
 
-        // 4. Exit to dashboard (no new session)
+        // 5. Update strictness level based on success (but no penalty for early exit)
+        let newIntegrityLevel = state.focusIntegrityLevel;
+        let newConsecutiveSuccesses = state.consecutiveSuccesses;
+
+        if (wasSuccessful) {
+          // Successful session - increment consecutive successes
+          newConsecutiveSuccesses += 1;
+          // Reduce integrity level if we have enough successes
+          newIntegrityLevel = calculateNewLevelAfterSuccess(
+            state.focusIntegrityLevel,
+            newConsecutiveSuccesses
+          );
+          // Reset consecutive successes if level changed
+          if (newIntegrityLevel < state.focusIntegrityLevel) {
+            newConsecutiveSuccesses = 0;
+          }
+        }
+        // Note: If not successful, we don't increase strictness - early exit has no penalty
+
+        // 6. Update Streaks (only for successful sessions)
+        let updatedStreaks = state.streaks;
+        if (wasSuccessful) {
+          // Update daily streak
+          updatedStreaks = updateDailyStreak(updatedStreaks);
+          // Increment clean session streak
+          updatedStreaks = incrementCleanStreak(updatedStreaks);
+        }
+
+        // 7. Exit to dashboard (no new session)
         const newState = {
           tasks: updatedTasks,
           sessions: updatedSessions,
@@ -836,6 +869,9 @@ export const useStore = create<AppState>()(
           currentTaskId: null,
           unlockEndTime: null,
           lastFocusDuration: sessionDurationMs,
+          focusIntegrityLevel: newIntegrityLevel,
+          consecutiveSuccesses: newConsecutiveSuccesses,
+          streaks: updatedStreaks,
         };
 
         set(newState);
@@ -859,6 +895,8 @@ export const useStore = create<AppState>()(
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
           lastFocusDuration: newState.lastFocusDuration,
+          focusIntegrityLevel: newState.focusIntegrityLevel,
+          consecutiveSuccesses: newState.consecutiveSuccesses,
         }).catch(console.error);
 
         // Check for pending updates
