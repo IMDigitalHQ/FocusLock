@@ -47,8 +47,11 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
       return;
     }
 
+    // Get current x position from motion value
+    const currentX = x.get();
+
     // If dragged past 90% threshold, complete the action
-    if (info.point.x >= maxDrag * 0.9) {
+    if (currentX >= maxDrag * 0.9) {
       setIsCompleted(true);
       x.set(maxDrag);
       setTimeout(() => {
@@ -94,18 +97,24 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
             disabled ? 'opacity-50 cursor-not-allowed' : ''
           }`}
         >
-          <motion.div
-            animate={{
-              x: isCompleted ? 0 : [0, 4, 0],
-            }}
-            transition={{
-              repeat: isCompleted ? 0 : Infinity,
-              duration: 1.5,
-              ease: "easeInOut"
-            }}
-          >
+          {!isCompleted && (
+            <motion.div
+              animate={{
+                x: [0, 6, 0],
+              }}
+              transition={{
+                repeat: Infinity,
+                duration: 1.2,
+                ease: "easeInOut",
+                repeatType: "loop"
+              }}
+            >
+              <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
+            </motion.div>
+          )}
+          {isCompleted && (
             <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
-          </motion.div>
+          )}
         </motion.div>
       </div>
     </div>

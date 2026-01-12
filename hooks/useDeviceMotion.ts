@@ -21,11 +21,12 @@ interface PickupCallback {
 }
 
 // Detection thresholds
-// Detection thresholds
-const ACCELERATION_THRESHOLD = 11; // Total acceleration to trigger detection (relaxed from 12)
-const ORIENTATION_CHANGE_THRESHOLD = 45; // Degrees change from flat
-const DEBOUNCE_MS = 5000; // Minimum time between detections
-const DETECTION_WINDOW_MS = 2000; // Time window for pickup pattern (increased from 800)
+const ACCELERATION_THRESHOLD = 10; // Total acceleration to trigger detection (relaxed from 11)
+const ORIENTATION_CHANGE_THRESHOLD = 30; // Degrees change from flat (relaxed from 45)
+const DEBOUNCE_MS = 3000; // Minimum time between detections (reduced from 5000)
+const DETECTION_WINDOW_MS = 4000; // Time window for pickup pattern (increased from 2000)
+const UPRIGHT_ANGLE_MIN = 30; // Minimum angle to consider "upright" (relaxed)
+const UPRIGHT_ANGLE_MAX = 150; // Maximum angle to consider "upright" (relaxed)
 
 /**
  * Custom hook for detecting phone pickup during focus sessions
@@ -164,41 +165,25 @@ export function useDeviceMotion(
             // Calculate total acceleration magnitude
             const totalAcceleration = Math.abs(acc.x) + Math.abs(acc.y) + Math.abs(acc.z);
 
-            // Check for pickup pattern:
-            // 1. Significant acceleration spike
-            // 2. Phone was recently flat
-            // 3. Phone is now more upright (beta closer to 90 degrees)
-            // 4. Debounce - not too recent
+            // IMPROVED PICKUP DETECTION:
+            // Detect phone pickup by checking if:
+            // 1. Phone is currently upright (being held)
+            // 2. There is movement OR phone was recently flat (pickup action)
+            // 3. Enough time has passed since last detection (debounce)
+
             const isSignificantMovement = totalAcceleration > ACCELERATION_THRESHOLD;
             const wasRecentlyFlat = (now - lastFlatTime.current) < DETECTION_WINDOW_MS;
-            const isNowUpright = Math.abs(orientationBeta.current) > ORIENTATION_CHANGE_THRESHOLD &&
-                Math.abs(orientationBeta.current) < 135;
+            const isNowUpright = Math.abs(orientationBeta.current) > UPRIGHT_ANGLE_MIN &&
+                Math.abs(orientationBeta.current) < UPRIGHT_ANGLE_MAX;
             const notDebounced = (now - lastPickupTime.current) > DEBOUNCE_MS;
 
-            if (isSignificantMovement) {
-                // Debug logging to understand why pickup might not trigger
-                if (!wasRecentlyFlat || !isNowUpright || !notDebounced) {
-                    console.log('[DeviceMotion] Movement detected but ignored:', {
-                        acc: totalAcceleration.toFixed(1),
-                        wasFlat: wasRecentlyFlat,
-                        isUpright: isNowUpright,
-                        debounced: notDebounced,
-                        beta: orientationBeta.current.toFixed(0),
-                        msSinceFlat: (now - lastFlatTime.current)
-                    });
-                }
-            }
+            // Trigger when phone is upright AND (moving OR was recently picked up from flat position)
+            const shouldTrigger = notDebounced && isNowUpright && (isSignificantMovement || wasRecentlyFlat);
 
-            if (isSignificantMovement && wasRecentlyFlat && isNowUpright && notDebounced) {
+            if (shouldTrigger) {
                 lastPickupTime.current = now;
                 const newCount = pickupCount + 1;
                 setPickupCount(newCount);
-
-                console.log('[DeviceMotion] Phone pickup detected!', {
-                    acceleration: totalAcceleration.toFixed(1),
-                    beta: orientationBeta.current.toFixed(1),
-                    count: newCount
-                });
 
                 if (onPickup) {
                     onPickup(newCount);

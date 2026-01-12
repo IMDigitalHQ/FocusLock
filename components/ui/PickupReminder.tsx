@@ -10,8 +10,8 @@ interface PickupReminderProps {
 }
 
 /**
- * Gentle, non-intrusive overlay shown when phone pickup is detected
- * Auto-dismisses after 3 seconds
+ * Prominent overlay shown when phone pickup is detected
+ * Auto-dismisses after 4 seconds
  */
 export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismiss, isFlat }) => {
     const { t } = useLocale();
@@ -21,11 +21,17 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismi
         if (visible) {
             setShow(true);
 
-            // Auto-dismiss after 2 seconds (faster)
+            // Trigger vibration to get attention
+            if ('vibrate' in navigator) {
+                // Pattern: vibrate 300ms, pause 100ms, vibrate 300ms
+                navigator.vibrate([300, 100, 300]);
+            }
+
+            // Auto-dismiss after 4 seconds
             const timer = setTimeout(() => {
                 setShow(false);
                 onDismiss?.();
-            }, 2000);
+            }, 4000);
 
             return () => clearTimeout(timer);
         }
@@ -50,7 +56,7 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismi
                     className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
                 >
                     {/* Backdrop blur */}
-                    <div className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm" />
+                    <div className="absolute inset-0 bg-zinc-950/80 backdrop-blur-md" />
 
                     {/* Reminder content */}
                     <motion.div
@@ -58,38 +64,43 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismi
                         animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0.95, opacity: 0 }}
                         transition={{ duration: 0.2, delay: 0.1 }}
-                        className="relative z-10 flex flex-col items-center gap-4 px-8 py-6"
+                        className="relative z-10 flex flex-col items-center gap-6 px-8 py-8"
                     >
                         {/* Icon with pulse animation */}
                         <motion.div
                             animate={{
-                                scale: [1, 1.1, 1],
-                                opacity: [0.7, 1, 0.7]
+                                scale: [1, 1.2, 1],
+                                opacity: [0.8, 1, 0.8]
                             }}
                             transition={{
-                                duration: 2,
+                                duration: 1.5,
                                 repeat: Infinity,
                                 ease: "easeInOut"
                             }}
-                            className="w-16 h-16 rounded-full bg-zinc-800/80 flex items-center justify-center"
+                            className="w-20 h-20 rounded-full bg-red-900/30 flex items-center justify-center border-2 border-red-800/50"
                         >
-                            <Smartphone className="w-8 h-8 text-zinc-400" strokeWidth={1.5} />
+                            <Smartphone className="w-10 h-10 text-red-400" strokeWidth={1.5} />
                         </motion.div>
 
                         {/* Message */}
-                        <p className="text-zinc-300 text-lg font-light tracking-wide">
-                            {t?.pickupDetection?.reminder || 'Still in focus mode...'}
-                        </p>
+                        <div className="flex flex-col items-center gap-2">
+                            <p className="text-zinc-100 text-2xl font-light tracking-wide text-center">
+                                {t?.pickupDetection?.reminder || 'Je bent nog in focus mode!'}
+                            </p>
+                            <p className="text-zinc-400 text-sm font-light text-center max-w-xs">
+                                {t?.pickupDetection?.reminderSubtext || 'Leg je telefoon terug en blijf gefocust'}
+                            </p>
+                        </div>
 
-                        {/* Subtle progress bar showing auto-dismiss */}
+                        {/* Progress bar showing auto-dismiss */}
                         <motion.div
-                            className="w-32 h-0.5 bg-zinc-700 rounded-full overflow-hidden"
+                            className="w-48 h-1 bg-zinc-800 rounded-full overflow-hidden"
                         >
                             <motion.div
                                 initial={{ width: '100%' }}
                                 animate={{ width: '0%' }}
-                                transition={{ duration: 3, ease: 'linear' }}
-                                className="h-full bg-zinc-500"
+                                transition={{ duration: 4, ease: 'linear' }}
+                                className="h-full bg-red-600"
                             />
                         </motion.div>
                     </motion.div>

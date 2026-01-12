@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
 import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic, Users } from 'lucide-react';
@@ -66,6 +66,9 @@ const Dashboard: React.FC = () => {
   const [taskAssignTo, setTaskAssignTo] = useState<string>('self'); // 'self', 'everyone', or participantId
   const [sharedTasks, setSharedTasks] = useState<import('../../lib/focusRooms').SharedTask[]>([]);
 
+  // Ref for task input to auto-focus when add task modal opens
+  const taskInputRef = useRef<HTMLInputElement>(null);
+
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
   const { sessionsToNormal, focusMinutesToNormal } = getReturnToNormalEstimate(focusIntegrityLevel);
@@ -80,6 +83,17 @@ const Dashboard: React.FC = () => {
       || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsPWA(isStandalone);
   }, []);
+
+  // Auto-focus task input when add task modal opens
+  useEffect(() => {
+    if (isAdding && taskInputRef.current) {
+      // Small delay to ensure the animation has started
+      const timer = setTimeout(() => {
+        taskInputRef.current?.focus();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isAdding]);
 
   // Set up Focus Room listeners
   useEffect(() => {
@@ -913,7 +927,7 @@ const Dashboard: React.FC = () => {
               </div>
 
               <input
-                autoFocus
+                ref={taskInputRef}
                 type="text"
                 placeholder={t.dashboard.taskPlaceholder}
                 className="w-full bg-transparent text-xl text-white placeholder-zinc-600 focus:outline-none mb-8"

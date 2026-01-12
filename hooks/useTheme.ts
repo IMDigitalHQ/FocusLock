@@ -10,6 +10,27 @@ const getSystemTheme = (): 'light' | 'dark' => {
 const resolveTheme = (theme: Theme): 'light' | 'dark' =>
   theme === 'system' ? getSystemTheme() : theme;
 
+/**
+ * Update the meta theme-color tag to match the current theme
+ * This ensures the PWA status bar matches the app background color
+ */
+const updateMetaThemeColor = (resolved: 'light' | 'dark') => {
+  if (typeof document === 'undefined') return;
+
+  const themeColor = resolved === 'dark' ? '#09090b' : '#ffffff';
+
+  // Update or create the meta theme-color tag
+  let metaTag = document.querySelector('meta[name="theme-color"]');
+  if (metaTag) {
+    metaTag.setAttribute('content', themeColor);
+  } else {
+    metaTag = document.createElement('meta');
+    metaTag.setAttribute('name', 'theme-color');
+    metaTag.setAttribute('content', themeColor);
+    document.head.appendChild(metaTag);
+  }
+};
+
 export const useTheme = create<ThemeState>()(
   persist(
     (set) => ({
@@ -18,6 +39,7 @@ export const useTheme = create<ThemeState>()(
       setTheme: (theme: Theme) => {
         const resolved = resolveTheme(theme);
         document.documentElement.setAttribute('data-theme', resolved);
+        updateMetaThemeColor(resolved);
         set({ theme, resolvedTheme: resolved });
       },
     }),
@@ -29,6 +51,7 @@ export const useTheme = create<ThemeState>()(
         if (state?.theme) {
           const resolved = resolveTheme(state.theme);
           document.documentElement.setAttribute('data-theme', resolved);
+          updateMetaThemeColor(resolved);
         }
       },
     }
@@ -39,6 +62,7 @@ export const useTheme = create<ThemeState>()(
 useTheme.subscribe((state) => {
   const resolved = resolveTheme(state.theme);
   document.documentElement.setAttribute('data-theme', resolved);
+  updateMetaThemeColor(resolved);
   // Only update if the resolved theme actually changed to prevent infinite loop
   if (state.resolvedTheme !== resolved) {
     useTheme.setState({ resolvedTheme: resolved });
@@ -53,6 +77,7 @@ if (typeof window !== 'undefined' && window.matchMedia) {
     if (theme === 'system') {
       const resolved = event.matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', resolved);
+      updateMetaThemeColor(resolved);
       useTheme.setState({ resolvedTheme: resolved });
     }
   });
