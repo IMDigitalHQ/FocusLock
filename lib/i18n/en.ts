@@ -17,7 +17,9 @@ export const en = {
     notificationsActionLabel: 'Enable notifications',
     notificationsBody: 'You will now receive focus session notifications',
     notificationsGranted: 'Notifications enabled',
-    notificationsDenied: 'Permission denied - check app settings',
+    notificationsDenied: 'Permission denied',
+    notificationsDeniedInstructions: 'To enable: Click the lock icon in your address bar, find "Notifications" and set to "Allow"',
+    notificationsBlocked: 'Notifications are blocked by your browser',
     comingSoon: 'Coming soon...',
     // Footer
     version: 'Version',

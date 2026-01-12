@@ -39,7 +39,10 @@ export const useTheme = create<ThemeState>()(
 useTheme.subscribe((state) => {
   const resolved = resolveTheme(state.theme);
   document.documentElement.setAttribute('data-theme', resolved);
-  useTheme.setState({ resolvedTheme: resolved });
+  // Only update if the resolved theme actually changed to prevent infinite loop
+  if (state.resolvedTheme !== resolved) {
+    useTheme.setState({ resolvedTheme: resolved });
+  }
 });
 
 // Listen for system theme changes when user preference is set to system

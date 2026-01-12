@@ -19,7 +19,9 @@ export const nl: Translation = {
     notificationsActionLabel: 'Meldingen inschakelen',
     notificationsBody: 'Je ontvangt nu meldingen voor focussessies',
     notificationsGranted: 'Meldingen ingeschakeld',
-    notificationsDenied: 'Toestemming geweigerd - controleer app-instellingen',
+    notificationsDenied: 'Toestemming geweigerd',
+    notificationsDeniedInstructions: 'Om in te schakelen: Klik op het slotje in je adresbalk, zoek "Meldingen" en zet op "Toestaan"',
+    notificationsBlocked: 'Meldingen zijn geblokkeerd door je browser',
     comingSoon: 'Binnenkort beschikbaar...',
     // Footer
     version: 'Versie',
