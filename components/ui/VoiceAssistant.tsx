@@ -1,20 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mic, MicOff, X, Check, Sparkles, Volume2, VolumeX, Loader2, Brain, Layers } from 'lucide-react';
+import { Mic, MicOff, X, Check, Sparkles, Volume2, VolumeX, Layers, Keyboard, Download, Loader2 } from 'lucide-react';
 import {
   parseVoiceCommand,
-  parseVoiceCommandAI,
   formatDuration,
   getVoiceCommandExamples,
   speakConfirmation,
   cancelSpeech,
-  isAIReady,
-  getAIState,
-  subscribeToAI,
-  initializeAI,
   transcribeAudio,
+  isAIReady,
   type VoiceCommand,
 } from '../../lib/voiceAssistant';
+import { loadAIEngine, type AILoadingProgress } from '../../lib/lazyAI';
 import { AudioRecorder } from '../../lib/audioRecorder';
 import { Button } from './Button';
 import { useLocale } from '../../hooks/useLocale';
@@ -40,79 +37,50 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
   const [isSupported, setIsSupported] = useState(true);
   const [voiceFeedbackEnabled, setVoiceFeedbackEnabled] = useState(true);
   const [showExamples, setShowExamples] = useState(false);
+  const [useTextInput, setUseTextInput] = useState(false); // Fallback to text input
+  const [textInput, setTextInput] = useState(''); // Text input value
 
-  // AI state
-  const [aiReady, setAiReady] = useState(false);
+  // Whisper AI state (optional, better accuracy)
+  const [aiReady, setAiReady] = useState(() => isAIReady());
   const [aiLoading, setAiLoading] = useState(false);
-  const [useAI, setUseAI] = useState(true); // Toggle between AI and legacy parsing
+  const [aiProgress, setAiProgress] = useState<AILoadingProgress | null>(null);
+  const [useWhisper, setUseWhisper] = useState(false); // Use Whisper AI instead of Web Speech API
 
-  // Audio detection
-  const [isDetectingSound, setIsDetectingSound] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0);
-
-  const audioRecorderRef = useRef<AudioRecorder | null>(null);
+  // Web Speech API for browser-native recognition (no downloads needed)
+  const speechRecognitionRef = useRef<SpeechRecognition | null>(null);
+  const audioRecorderRef = useRef<AudioRecorder | null>(null); // For Whisper mode
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const transcriptRef = useRef<string>(''); // Ref to track latest transcript (avoids stale closures)
 
-  // Check browser support (MediaRecorder API)
+  // Check browser support (Web Speech API)
   useEffect(() => {
-    const supported = 'MediaRecorder' in window && 'mediaDevices' in navigator;
+    const SpeechRecognitionAPI = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const supported = !!SpeechRecognitionAPI;
     setIsSupported(supported);
     if (!supported) {
-      console.error('[VoiceAssistant] MediaRecorder API not supported');
+      console.error('[VoiceAssistant] Web Speech API not supported');
     }
   }, []);
 
-  // Initialize AI models automatically
+  // Cleanup on unmount or close
   useEffect(() => {
-    const checkAI = async () => {
-      const ready = isAIReady();
-      setAiReady(ready);
-
-      const aiState = await getAIState();
-      setAiLoading(aiState.isLoading);
-    };
-
-    // Check initial state
-    checkAI();
-
-    // Subscribe to AI state changes
-    const unsubscribe = subscribeToAI((aiState) => {
-      setAiReady(aiState.whisperLoaded && aiState.nlpLoaded);
-      setAiLoading(aiState.isLoading);
-    });
-
-    // Auto-initialize AI models when component mounts
-    getAIState().then(aiState => {
-      if (!isAIReady() && !aiState.isLoading) {
-        console.log('[VoiceAssistant] Auto-loading AI models...');
-        initializeAI().catch(err => {
-          console.error('[VoiceAssistant] Failed to auto-load AI models:', err);
-        });
+    if (!isOpen) {
+      // Stop any ongoing recognition when modal closes
+      if (speechRecognitionRef.current) {
+        speechRecognitionRef.current.stop();
+        speechRecognitionRef.current = null;
       }
-    });
-
-    return unsubscribe;
-  }, []);
-
-  // Initialize audio recorder when opened
-  useEffect(() => {
-    if (!isOpen || !isSupported) return;
-
-    // Create AudioRecorder instance
-    const recorder = new AudioRecorder({
-      onAudioLevel: (level) => {
-        setAudioLevel(level);
-        setIsDetectingSound(level > 0.05); // Threshold for visual feedback
-      },
-      onStateChange: (recorderState) => {
-        console.log('[VoiceAssistant] Recorder state:', recorderState);
-      },
-    });
-
-    audioRecorderRef.current = recorder;
+      if (audioRecorderRef.current) {
+        audioRecorderRef.current.dispose();
+        audioRecorderRef.current = null;
+      }
+    }
 
     return () => {
-      // Cleanup
+      if (speechRecognitionRef.current) {
+        speechRecognitionRef.current.stop();
+        speechRecognitionRef.current = null;
+      }
       if (audioRecorderRef.current) {
         audioRecorderRef.current.dispose();
         audioRecorderRef.current = null;
@@ -122,112 +90,147 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
       }
       cancelSpeech();
     };
-  }, [isOpen, isSupported]);
+  }, [isOpen]);
+
+  // Download Whisper AI models (optional, for better accuracy)
+  const downloadAI = async () => {
+    if (aiReady || aiLoading) return;
+
+    setAiLoading(true);
+    setErrorMessage('');
+
+    try {
+      await loadAIEngine((progress) => {
+        setAiProgress(progress);
+      });
+
+      setAiReady(true);
+      setUseWhisper(true); // Auto-enable Whisper after download
+
+      // Initialize AudioRecorder for Whisper mode
+      audioRecorderRef.current = new AudioRecorder({
+        onAudioLevel: () => { },
+        onStateChange: (state) => console.log('[VoiceAssistant] AudioRecorder:', state),
+      });
+    } catch (error) {
+      console.error('[VoiceAssistant] Failed to download AI:', error);
+      setErrorMessage(t.voiceAssistant?.aiNotReady || 'Failed to load AI models');
+    } finally {
+      setAiLoading(false);
+      setAiProgress(null);
+    }
+  };
 
   const startListening = async () => {
-    if (!audioRecorderRef.current) {
-      console.error('[VoiceAssistant] No audio recorder instance');
-      setErrorMessage(t.voiceAssistant?.micNotInitialized || 'Audio recorder not initialized');
-      setState('error');
-      return;
+    // Use Whisper AI mode if available and enabled
+    if (useWhisper && aiReady) {
+      return startListeningWhisper();
     }
 
-    // Check if AI models are loaded (required for Whisper transcription)
-    if (!aiReady) {
-      setErrorMessage(t.voiceAssistant?.aiNotReady || 'AI models are still loading...');
+    // Fallback to Web Speech API
+    const SpeechRecognitionAPI = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionAPI) {
+      console.error('[VoiceAssistant] Web Speech API not supported');
+      setErrorMessage(t.voiceAssistant?.notSupported || 'Speech recognition not supported in this browser');
       setState('error');
       return;
     }
 
     try {
-      console.log('[VoiceAssistant] Initializing audio recorder...');
-      await audioRecorderRef.current.initialize();
+      console.log('[VoiceAssistant] Starting Web Speech API...');
 
-      console.log('[VoiceAssistant] Starting recording...');
-      audioRecorderRef.current.startRecording();
+      const recognition = new SpeechRecognitionAPI();
+      recognition.continuous = true; // Keep listening until we stop it
+      recognition.interimResults = true;
+      recognition.lang = locale === 'nl' ? 'nl-NL' : 'en-US';
+      recognition.maxAlternatives = 1;
 
+      speechRecognitionRef.current = recognition;
+
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
+        let interimTranscript = '';
+        let finalTranscript = '';
+
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) {
+            finalTranscript += result[0].transcript;
+          } else {
+            interimTranscript += result[0].transcript;
+          }
+        }
+
+        console.log('[VoiceAssistant] onresult:', { finalTranscript, interimTranscript });
+        const newTranscript = finalTranscript || interimTranscript;
+        setTranscript(newTranscript);
+        transcriptRef.current = newTranscript; // Keep ref in sync
+      };
+
+      recognition.onaudiostart = () => {
+        console.log('[VoiceAssistant] Audio capture started - microphone is working');
+      };
+
+      recognition.onspeechstart = () => {
+        console.log('[VoiceAssistant] Speech detected!');
+      };
+
+      recognition.onspeechend = () => {
+        console.log('[VoiceAssistant] Speech ended');
+      };
+
+      recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+        console.error('[VoiceAssistant] Speech recognition error:', event.error);
+        // Don't show error for no-speech if we're still listening - user can just keep trying
+        if (event.error === 'no-speech') {
+          console.log('[VoiceAssistant] No speech detected yet, but still listening...');
+          // Don't set error state - let user continue or manually stop
+          return;
+        } else if (event.error === 'not-allowed') {
+          setErrorMessage(t.voiceAssistant?.micDenied || 'Microphone access denied');
+        } else if (event.error === 'aborted') {
+          // Ignore aborted errors (happens when we stop manually)
+          return;
+        } else {
+          setErrorMessage(`${t.voiceAssistant?.micError || 'Error'}: ${event.error}`);
+        }
+        setState('error');
+      };
+
+      recognition.onend = () => {
+        console.log('[VoiceAssistant] Speech recognition ended');
+        // Don't auto-process here - let stopListening handle it
+      };
+
+      recognition.start();
       setState('listening');
       setTranscript('');
       setParsedCommand(null);
       setErrorMessage('');
 
     } catch (error) {
-      console.error('[VoiceAssistant] Failed to start recording:', error);
-
-      if (error instanceof DOMException) {
-        if (error.name === 'NotAllowedError') {
-          setErrorMessage(t.voiceAssistant?.micDenied || 'Microphone access denied');
-        } else if (error.name === 'NotFoundError') {
-          setErrorMessage(t.voiceAssistant?.micNotFound || 'No microphone found');
-        } else {
-          setErrorMessage(`${t.voiceAssistant?.micError || 'Microphone error'}: ${error.message}`);
-        }
-      } else {
-        setErrorMessage(t.voiceAssistant?.couldNotStartRecording || 'Could not start recording');
-      }
-
+      console.error('[VoiceAssistant] Failed to start speech recognition:', error);
+      setErrorMessage(t.voiceAssistant?.couldNotStartRecording || 'Could not start recording');
       setState('error');
     }
   };
 
-  const stopListening = async () => {
-    if (!audioRecorderRef.current) {
-      console.error('[VoiceAssistant] No audio recorder instance');
+
+  // Process the transcript text directly (receives text as parameter to avoid stale closures)
+  const processTranscriptText = async (transcriptText: string) => {
+    if (!transcriptText || transcriptText.length < 2) {
+      setErrorMessage(t.voiceAssistant?.noSpeechDetected || 'No speech detected');
+      setState('error');
       return;
     }
 
-    if (!audioRecorderRef.current.isRecording()) {
-      console.warn('[VoiceAssistant] Not recording');
-      setState('idle');
-      return;
-    }
+    setState('processing');
+    console.log('[VoiceAssistant] Processing transcript:', transcriptText);
 
     try {
-      console.log('[VoiceAssistant] Stopping recording...');
-      setState('processing');
-
-      const audioBlob = await audioRecorderRef.current.stopRecording();
-      console.log('[VoiceAssistant] Recording stopped, blob size:', audioBlob.size);
-
-      if (audioBlob.size === 0) {
-        setErrorMessage(t.voiceAssistant?.noAudioRecorded || 'No audio recorded');
-        setState('error');
-        return;
-      }
-
-      // Transcribe using Whisper AI (fully local)
-      // Use the app's current language setting for better accuracy
-      const transcribeLang = locale === 'nl' ? 'nl' : 'en';
-      console.log(`[VoiceAssistant] Transcribing audio with Whisper AI (${transcribeLang})...`);
-      setTranscript(t.voiceAssistant?.transcribing || 'Transcribing...');
-
-      const transcriptionResult = await transcribeAudio(audioBlob, transcribeLang);
-      const transcriptText = transcriptionResult.text.trim();
-
-      console.log('[VoiceAssistant] Transcription result:', {
-        text: transcriptText,
-        confidence: transcriptionResult.confidence,
-      });
-
-      setTranscript(transcriptText);
-
-      if (!transcriptText || transcriptText.length < 2) {
-        setErrorMessage(t.voiceAssistant?.noSpeechDetected || 'No speech detected');
-        setState('error');
-        return;
-      }
-
-      // Parse the command using AI
-      console.log('[VoiceAssistant] Parsing command...');
-      let command: VoiceCommand;
-
-      if (aiReady) {
-        console.log('[VoiceAssistant] Using AI parsing');
-        command = await parseVoiceCommandAI(transcriptText);
-      } else {
-        console.log('[VoiceAssistant] Using legacy parsing');
-        command = parseVoiceCommand(transcriptText);
-      }
+      // Parse the command using legacy parser (no AI downloads required)
+      console.log('[VoiceAssistant] Using legacy parsing');
+      const command = parseVoiceCommand(transcriptText);
 
       setParsedCommand(command);
 
@@ -264,9 +267,29 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
       }
 
     } catch (error) {
-      console.error('[VoiceAssistant] Error during transcription/parsing:', error);
+      console.error('[VoiceAssistant] Error during parsing:', error);
       setState('error');
       setErrorMessage(t.voiceAssistant?.errorProcessing || 'Error processing');
+    }
+  };
+
+  const stopListening = () => {
+    // Stop Web Speech API recognition
+    if (speechRecognitionRef.current) {
+      speechRecognitionRef.current.stop();
+      speechRecognitionRef.current = null;
+    }
+
+    // Use ref to get latest transcript (avoids stale closure)
+    const currentTranscript = transcriptRef.current.trim();
+    console.log('[VoiceAssistant] stopListening, transcript:', currentTranscript);
+
+    if (currentTranscript && currentTranscript.length >= 2) {
+      // Directly process instead of calling processTranscript (which also has stale closure)
+      processTranscriptText(currentTranscript);
+    } else {
+      setErrorMessage(t.voiceAssistant?.noSpeechDetected || 'No speech detected');
+      setState('error');
     }
   };
 
@@ -277,9 +300,21 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
       clearTimeout(timeoutRef.current);
     }
     setTranscript('');
+    setTextInput('');
     setParsedCommand(null);
     setState('idle');
     onClose();
+  };
+
+  // Handle text input submission
+  const handleTextSubmit = () => {
+    const text = textInput.trim();
+    if (text.length >= 2) {
+      processTranscriptText(text);
+    } else {
+      setErrorMessage(t.voiceAssistant?.tooShort || 'Too short');
+      setState('error');
+    }
   };
 
   const handleConfirm = () => {
@@ -357,20 +392,8 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
           {/* Header */}
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-2">
-              {aiReady && useAI ? (
-                <Brain className="w-5 h-5 text-zinc-400" />
-              ) : (
-                <Sparkles className="w-5 h-5 text-zinc-400" />
-              )}
+              <Sparkles className="w-5 h-5 text-zinc-400" />
               <h2 className="text-lg font-medium text-zinc-200">{t.voiceAssistant?.title || 'Voice Assistant'}</h2>
-              {aiLoading && (
-                <Loader2 className="w-4 h-4 text-zinc-400 animate-spin" />
-              )}
-              {aiReady && useAI && (
-                <span className="text-xs text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">
-                  AI
-                </span>
-              )}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -384,6 +407,18 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  setUseTextInput(!useTextInput);
+                  if (!useTextInput) stopListening(); // Stop voice when switching to text
+                }}
+                className={`transition-colors ${useTextInput ? 'text-violet-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+                aria-label="Toggle text input"
+                title={useTextInput ? 'Switch to voice' : 'Switch to keyboard'}
+              >
+                {useTextInput ? <Mic size={18} /> : <Keyboard size={18} />}
+              </button>
+              <button
+                type="button"
                 onClick={handleClose}
                 className="text-zinc-500 hover:text-zinc-300 transition-colors"
                 aria-label="Close"
@@ -394,97 +429,118 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
             </div>
           </div>
 
-          {/* Microphone Visualization */}
+          {/* Input Area - Text or Microphone */}
           <div className="flex justify-center mb-6">
-            <motion.button
-              onClick={state === 'listening' ? stopListening : startListening}
-              disabled={state === 'processing' || state === 'confirmed'}
-              className={`relative w-24 h-24 rounded-full flex items-center justify-center transition-colors ${state === 'listening'
-                ? 'bg-red-500/20 text-red-400'
-                : state === 'processing'
-                  ? 'bg-violet-500/20 text-violet-400'
-                  : state === 'confirmed'
-                    ? 'bg-green-500/20 text-green-400'
-                    : state === 'error'
-                      ? 'bg-orange-500/20 text-orange-400'
-                      : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
-                }`}
-              whileTap={{ scale: 0.95 }}
-              animate={
-                state === 'listening'
-                  ? {
-                    scale: [1, 1.1, 1],
-                    boxShadow: [
-                      '0 0 0 0 rgba(239, 68, 68, 0.4)',
-                      '0 0 0 20px rgba(239, 68, 68, 0)',
-                      '0 0 0 0 rgba(239, 68, 68, 0)',
-                    ],
-                  }
-                  : {}
-              }
-              transition={
-                state === 'listening'
-                  ? {
-                    duration: 1.5,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }
-                  : {}
-              }
-            >
-              {state === 'listening' && <Mic size={36} />}
-              {state === 'idle' && <Mic size={36} />}
-              {state === 'processing' && (
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            {useTextInput ? (
+              /* Text Input Mode */
+              <div className="w-full space-y-3">
+                <input
+                  type="text"
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && textInput.trim().length >= 2) {
+                      handleTextSubmit();
+                    }
+                  }}
+                  placeholder={t.voiceAssistant?.textInputPlaceholder || 'Type your task here...'}
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-violet-500 transition-colors"
+                  autoFocus
+                />
+                <Button
+                  onClick={handleTextSubmit}
+                  disabled={textInput.trim().length < 2}
+                  className="w-full"
                 >
-                  <Sparkles size={36} />
-                </motion.div>
-              )}
-              {state === 'confirmed' && <Check size={36} />}
-              {state === 'error' && <MicOff size={36} />}
-            </motion.button>
+                  {t.voiceAssistant?.parseTask || 'Parse Task'}
+                </Button>
+              </div>
+            ) : (
+              /* Voice Input Mode - Microphone Button */
+              <motion.button
+                onClick={state === 'listening' ? stopListening : startListening}
+                disabled={state === 'processing' || state === 'confirmed'}
+                className={`relative w-24 h-24 rounded-full flex items-center justify-center transition-colors ${state === 'listening'
+                  ? 'bg-red-500/20 text-red-400'
+                  : state === 'processing'
+                    ? 'bg-violet-500/20 text-violet-400'
+                    : state === 'confirmed'
+                      ? 'bg-green-500/20 text-green-400'
+                      : state === 'error'
+                        ? 'bg-orange-500/20 text-orange-400'
+                        : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+                  }`}
+                whileTap={{ scale: 0.95 }}
+                animate={
+                  state === 'listening'
+                    ? {
+                      scale: [1, 1.1, 1],
+                      boxShadow: [
+                        '0 0 0 0 rgba(239, 68, 68, 0.4)',
+                        '0 0 0 20px rgba(239, 68, 68, 0)',
+                        '0 0 0 0 rgba(239, 68, 68, 0)',
+                      ],
+                    }
+                    : {}
+                }
+                transition={
+                  state === 'listening'
+                    ? {
+                      duration: 1.5,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }
+                    : {}
+                }
+              >
+                {state === 'listening' && <Mic size={36} />}
+                {state === 'idle' && <Mic size={36} />}
+                {state === 'processing' && (
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                  >
+                    <Sparkles size={36} />
+                  </motion.div>
+                )}
+                {state === 'confirmed' && <Check size={36} />}
+                {state === 'error' && <MicOff size={36} />}
+              </motion.button>
+            )}
           </div>
 
           {/* Status Text */}
           <div className="text-center mb-6 min-h-[60px]">
-            {state === 'idle' && (
+            {state === 'idle' && !useTextInput && (
               <div className="space-y-2">
-                {aiLoading ? (
-                  <>
-                    <p className="text-zinc-300 text-sm font-medium">{t.voiceAssistant?.aiLoading || 'AI models loading...'}</p>
-                    <p className="text-zinc-600 text-xs">{t.voiceAssistant?.aiLoadingDesc || 'First time: ~75MB download.'}</p>
-                  </>
-                ) : aiReady ? (
-                  <p className="text-zinc-400 text-sm">{t.voiceAssistant?.clickToStart || 'Click the microphone to start'}</p>
-                ) : (
-                  <>
-                    <p className="text-zinc-300 text-sm">{t.voiceAssistant?.aiStarting || 'AI models starting...'}</p>
-                    <p className="text-zinc-600 text-xs">{t.voiceAssistant?.pleaseWait || 'Please wait'}</p>
-                  </>
-                )}
+                <p className="text-zinc-400 text-sm">{t.voiceAssistant?.clickToStart || 'Click the microphone to start'}</p>
               </div>
             )}
-            {state === 'listening' && (
+            {state === 'listening' && !useTextInput && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="space-y-2"
               >
                 <div className="flex items-center justify-center gap-2">
-                  <p className="text-zinc-300 text-sm font-medium">{t.voiceAssistant?.recording || 'Recording...'}</p>
-                  {isDetectingSound && (
-                    <motion.div
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ duration: 0.5, repeat: Infinity }}
-                      className="w-2 h-2 rounded-full bg-green-400"
-                      title={`Audio level: ${Math.round(audioLevel * 100)}%`}
-                    />
-                  )}
+                  <p className="text-zinc-300 text-sm font-medium">{t.voiceAssistant?.recording || 'Listening...'}</p>
+                  <motion.div
+                    animate={{ scale: [1, 1.2, 1] }}
+                    transition={{ duration: 0.5, repeat: Infinity }}
+                    className="w-2 h-2 rounded-full bg-red-400"
+                  />
                 </div>
-                <p className="text-zinc-600 text-xs">{t.voiceAssistant?.speakClearly || 'Speak clearly into the microphone...'}</p>
-                <p className="text-zinc-700 text-xs">{t.voiceAssistant?.clickStopWhenDone || 'Click "Stop recording" when done'}</p>
+                {/* Show real-time transcript */}
+                {transcript ? (
+                  <p className="text-zinc-200 text-sm bg-zinc-800/50 px-3 py-2 rounded-lg">
+                    "{transcript}"
+                  </p>
+                ) : (
+                  <p className="text-zinc-500 text-xs italic">
+                    {t.voiceAssistant?.speakClearly || 'Speak clearly into the microphone...'}
+                  </p>
+                )}
+                <p className="text-zinc-700 text-xs">{t.voiceAssistant?.clickStopWhenDone || 'Click "Stop" when done'}</p>
               </motion.div>
             )}
             {state === 'processing' && parsedCommand?.action === 'add_task' && (

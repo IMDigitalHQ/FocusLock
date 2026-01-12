@@ -21,6 +21,23 @@ export const nl: Translation = {
     notificationsGranted: 'Meldingen ingeschakeld',
     notificationsDenied: 'Toestemming geweigerd - controleer app-instellingen',
     comingSoon: 'Binnenkort beschikbaar...',
+    // Footer
+    version: 'Versie',
+    madeBy: 'Met focus gemaakt door',
+    bugReport: 'Meld een Bug',
+    bugReportDescription: 'Bug gevonden? Laat het ons weten',
+    bugReportPlaceholder: 'Wat is er gebeurd?',
+    bugReportSteps: 'Stappen om te reproduceren (optioneel)',
+    bugReportStepsPlaceholder: '1. Ga naar...\n2. Klik op...\n3. Zie fout...',
+    bugReportDeviceInfo: 'Apparaatinformatie wordt automatisch toegevoegd',
+    bugReportSending: 'Verzenden...',
+    bugReportSent: 'Verzonden!',
+    bugReportSend: 'Bug Rapport Versturen',
+    bugReportError: 'Verzenden mislukt. Probeer opnieuw of neem contact op met support@focuslock.nl',
+    bugReportSuccess: 'Bedankt! Bug rapport succesvol verzonden.',
+    bugReportDescribeLabel: 'Beschrijf het probleem *',
+    support: 'Steun',
+    buyMeACoffee: 'Koop een Koffie',
   },
 
   // Dashboard

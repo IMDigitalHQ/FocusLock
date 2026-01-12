@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Settings, X, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
 import { useDeviceMotion } from '../hooks/useDeviceMotion';
 import { Locale } from '../types';
+import { APP_VERSION } from '../lib/version';
 
 interface SettingsMenuProps {
   isOpen?: boolean;
@@ -13,18 +14,72 @@ interface SettingsMenuProps {
 }
 
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
-  isOpen: externalIsOpen,
   onClose: externalOnClose
 }) => {
-  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useLocale();
+  const [showBugReportForm, setShowBugReportForm] = useState(false);
+  const [bugDescription, setBugDescription] = useState('');
+  const [bugSteps, setBugSteps] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<'success' | 'error' | null>(null);
 
-  // Use external control if provided, otherwise use internal state
-  const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
-  const setIsOpen = externalOnClose !== undefined
-    ? (value: boolean) => !value && externalOnClose()
-    : setInternalIsOpen;
+  const handleClose = () => {
+    if (externalOnClose) {
+      externalOnClose();
+    }
+  };
+
+  const handleBugReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!bugDescription.trim()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitStatus(null);
+
+    try {
+      const response = await fetch('http://localhost:3001/api/bug-report', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          description: bugDescription,
+          steps: bugSteps,
+          deviceInfo: {
+            userAgent: navigator.userAgent,
+            screenWidth: window.innerWidth,
+            screenHeight: window.innerHeight,
+            language: navigator.language,
+          },
+          appVersion: APP_VERSION,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setSubmitStatus('success');
+        // Reset form after short delay
+        setTimeout(() => {
+          setBugDescription('');
+          setBugSteps('');
+          setShowBugReportForm(false);
+          setSubmitStatus(null);
+        }, 2000);
+      } else {
+        setSubmitStatus('error');
+      }
+    } catch (error) {
+      console.error('Failed to submit bug report:', error);
+      setSubmitStatus('error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   const {
     wakeLockEnabled,
     setWakeLockEnabled,
@@ -82,7 +137,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     if ('Notification' in window) {
       const permission = await Notification.requestPermission();
       setNotificationPermissionStatus(permission);
-      
+
       if (permission === 'granted') {
         setNotificationsEnabled(true);
         // Show confirmation notification
@@ -99,417 +154,426 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   };
 
   return (
-    <>
-      {/* Settings Button - only show if not externally controlled */}
-      {externalIsOpen === undefined && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className="fixed top-4 right-4 p-2 rounded-lg transition-colors z-[100]"
-          style={{
-            backgroundColor: 'var(--bg-secondary)',
-            color: 'var(--text-primary)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
-          }}
-          aria-label="Open settings"
-        >
-          <Settings size={20} />
-        </button>
-      )}
+    <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full overflow-y-auto">
+      {/* Header */}
+      <header className="flex items-center justify-between mb-8 pt-4">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-all"
+            aria-label="Go back"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div>
+            <h1 className="text-2xl font-light tracking-tight text-white">{t.settings.title}</h1>
+            <p className="text-zinc-600 text-xs">{t.appTagline}</p>
+          </div>
+        </div>
+      </header>
 
-      {/* Settings Modal */}
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-[110]"
-              style={{
-                backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                backdropFilter: 'blur(4px)',
-              }}
-            />
-
-            {/* Modal */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, x: '-50%', y: '-50%' }}
-              animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
-              exit={{ opacity: 0, scale: 0.96, x: '-50%', y: '-50%' }}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed rounded-3xl shadow-2xl z-[120] overflow-hidden flex flex-col"
-              style={{
-                backgroundColor: 'var(--bg-primary)',
-                border: '1px solid var(--border-primary)',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                width: '90vw',
-                maxWidth: '420px',
-                maxHeight: '85vh',
-              }}
+      {/* Content - Scrollable */}
+      <div className="flex-1 space-y-8 pb-8">
+        {/* Theme Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+            {t.settings.theme}
+          </h3>
+          <div className="grid grid-cols-3 gap-3">
+            {/* Light Mode Button */}
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${
+                theme === 'light'
+                  ? 'bg-zinc-800 border-zinc-100 text-zinc-100'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+              }`}
+              aria-label="Light mode"
+              title="Light mode"
             >
-              {/* Header */}
+              <Sun size={20} strokeWidth={1.5} />
+              <span className="text-xs font-medium">{t.settings.lightMode}</span>
+            </button>
+
+            {/* Dark Mode Button */}
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${
+                theme === 'dark'
+                  ? 'bg-zinc-800 border-zinc-100 text-zinc-100'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+              }`}
+              aria-label="Dark mode"
+              title="Dark mode"
+            >
+              <Moon size={20} strokeWidth={1.5} />
+              <span className="text-xs font-medium">{t.settings.darkMode}</span>
+            </button>
+
+            {/* System Mode Button */}
+            <button
+              type="button"
+              onClick={() => setTheme('system')}
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${
+                theme === 'system'
+                  ? 'bg-zinc-800 border-zinc-100 text-zinc-100'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+              }`}
+              aria-label="System mode"
+              title="System mode"
+            >
+              <MonitorSmartphone size={20} strokeWidth={1.5} />
+              <span className="text-xs font-medium">{t.settings?.systemMode || 'Systeem'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Language Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+            {t.settings.language}
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            {/* English Button */}
+            <button
+              type="button"
+              onClick={() => setLocale('en' as Locale)}
+              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${
+                locale === 'en'
+                  ? 'bg-zinc-800 border-zinc-100 text-zinc-100'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+              }`}
+              aria-label="English"
+              title="English"
+            >
+              <Globe size={18} strokeWidth={1.5} />
+              <span className="text-sm font-medium">English</span>
+            </button>
+
+            {/* Dutch Button */}
+            <button
+              type="button"
+              onClick={() => setLocale('nl' as Locale)}
+              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${
+                locale === 'nl'
+                  ? 'bg-zinc-800 border-zinc-100 text-zinc-100'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+              }`}
+              aria-label="Nederlands"
+              title="Nederlands"
+            >
+              <Globe size={18} strokeWidth={1.5} />
+              <span className="text-sm font-medium">Nederlands</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Wake Lock Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+            {t.settings.wakeLock}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setWakeLockEnabled(!wakeLockEnabled)}
+            className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-900 ${
+              wakeLockEnabled ? 'border-zinc-100' : 'border-zinc-800'
+            }`}
+            aria-label="Toggle wake lock"
+          >
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <Smartphone size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+              <div className="text-left">
+                <div className="text-sm font-medium text-white">{t.settings.wakeLockDescription}</div>
+              </div>
+            </div>
+            <div
+              className={`relative w-11 h-6 rounded-full transition-all shrink-0 ${
+                wakeLockEnabled ? 'bg-zinc-100' : 'bg-zinc-800'
+              }`}
+            >
+              <motion.div
+                className={`absolute top-0.5 w-5 h-5 rounded-full shadow-md ${
+                  wakeLockEnabled ? 'bg-zinc-950' : 'bg-zinc-900'
+                }`}
+                animate={{ left: wakeLockEnabled ? 22 : 2 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              />
+            </div>
+          </button>
+        </div>
+
+        {/* Background Music Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+            {t?.music?.title || 'Background Music'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setMusicEnabled(!musicEnabled)}
+            className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-900 ${
+              musicEnabled ? 'border-zinc-100' : 'border-zinc-800'
+            }`}
+            aria-label="Toggle background music"
+          >
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <Music size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+              <div className="text-left">
+                <div className="text-sm font-medium text-white">Enable focus music</div>
+              </div>
+            </div>
+            <div
+              className={`relative w-11 h-6 rounded-full transition-all shrink-0 ${
+                musicEnabled ? 'bg-zinc-100' : 'bg-zinc-800'
+              }`}
+            >
+              <motion.div
+                className={`absolute top-0.5 w-5 h-5 rounded-full shadow-md ${
+                  musicEnabled ? 'bg-zinc-950' : 'bg-zinc-900'
+                }`}
+                animate={{ left: musicEnabled ? 22 : 2 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              />
+            </div>
+          </button>
+        </div>
+
+        {/* Phone Pickup Detection Section */}
+        {deviceMotion.isSupported && (
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+              {t?.pickupDetection?.title || 'Phone Pickup Detection'}
+            </h3>
+            <button
+              type="button"
+              onClick={handlePickupToggle}
+              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-900 ${
+                pickupDetectionEnabled ? 'border-zinc-100' : 'border-zinc-800'
+              }`}
+              aria-label="Toggle phone pickup detection"
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Vibrate size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+                <div className="text-left">
+                  <div className="text-sm font-medium text-white">
+                    {t?.pickupDetection?.actionLabel || 'Enable pickup detection'}
+                  </div>
+                  {deviceMotion.permissionDenied && (
+                    <div className="text-xs mt-1 text-red-400">
+                      {t?.pickupDetection?.permissionDenied || 'Permission denied'}
+                    </div>
+                  )}
+                </div>
+              </div>
               <div
-                className="flex items-center justify-between px-6 py-5 border-b flex-shrink-0"
-                style={{
-                  borderColor: 'var(--border-secondary)',
-                }}
+                className={`relative w-11 h-6 rounded-full transition-all shrink-0 ${
+                  pickupDetectionEnabled ? 'bg-zinc-100' : 'bg-zinc-800'
+                }`}
               >
-                <h2
-                  className="text-2xl font-light tracking-tight"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {t.settings.title}
-                </h2>
-                <button
-                  onClick={() => setIsOpen(false)}
-                  className="p-2.5 rounded-xl transition-all flex-shrink-0 hover:scale-105 active:scale-95"
-                  style={{
-                    color: 'var(--text-secondary)',
-                    backgroundColor: 'var(--bg-secondary)',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--bg-secondary)';
-                  }}
-                  aria-label="Close settings"
-                >
-                  <X size={18} />
-                </button>
+                <motion.div
+                  className={`absolute top-0.5 w-5 h-5 rounded-full shadow-md ${
+                    pickupDetectionEnabled ? 'bg-zinc-950' : 'bg-zinc-900'
+                  }`}
+                  animate={{ left: pickupDetectionEnabled ? 22 : 2 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                />
               </div>
-
-              {/* Content - Scrollable */}
-              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-8">
-                {/* Theme Section */}
-                <div>
-                  <h3
-                    className="text-xs font-semibold uppercase tracking-widest mb-4"
-                    style={{ color: 'var(--text-tertiary)' }}
-                  >
-                    {t.settings.theme}
-                  </h3>
-                  <div className="grid grid-cols-3 gap-3">
-                    {/* Light Mode Button */}
-                    <button
-                      onClick={() => setTheme('light')}
-                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
-                      style={{
-                        backgroundColor:
-                          theme === 'light' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                        borderColor:
-                          theme === 'light' ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: theme === 'light' ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="Light mode"
-                      title="Light mode"
-                    >
-                      <Sun size={20} strokeWidth={1.5} />
-                      <span className="text-xs font-medium">{t.settings.lightMode}</span>
-                    </button>
-
-                    {/* Dark Mode Button */}
-                    <button
-                      onClick={() => setTheme('dark')}
-                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
-                      style={{
-                        backgroundColor:
-                          theme === 'dark' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                        borderColor:
-                          theme === 'dark' ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: theme === 'dark' ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="Dark mode"
-                      title="Dark mode"
-                    >
-                      <Moon size={20} strokeWidth={1.5} />
-                      <span className="text-xs font-medium">{t.settings.darkMode}</span>
-                    </button>
-
-                    {/* System Mode Button */}
-                    <button
-                      onClick={() => setTheme('system')}
-                      className="flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
-                      style={{
-                        backgroundColor:
-                          theme === 'system' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                        borderColor:
-                          theme === 'system' ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: theme === 'system' ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="System mode"
-                      title="System mode"
-                    >
-                      <MonitorSmartphone size={20} strokeWidth={1.5} />
-                      <span className="text-xs font-medium">{t.settings?.systemMode || 'Systeem'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Language Section */}
-                <div>
-                  <h3
-                    className="text-xs font-semibold uppercase tracking-widest mb-4"
-                    style={{ color: 'var(--text-tertiary)' }}
-                  >
-                    {t.settings.language}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* English Button */}
-                    <button
-                      onClick={() => setLocale('en' as Locale)}
-                      className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
-                      style={{
-                        backgroundColor:
-                          locale === 'en' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                        borderColor:
-                          locale === 'en' ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: locale === 'en' ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="English"
-                      title="English"
-                    >
-                      <Globe size={18} strokeWidth={1.5} />
-                      <span className="text-sm font-medium">English</span>
-                    </button>
-
-                    {/* Dutch Button */}
-                    <button
-                      onClick={() => setLocale('nl' as Locale)}
-                      className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95"
-                      style={{
-                        backgroundColor:
-                          locale === 'nl' ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
-                        borderColor:
-                          locale === 'nl' ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: locale === 'nl' ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="Nederlands"
-                      title="Nederlands"
-                    >
-                      <Globe size={18} strokeWidth={1.5} />
-                      <span className="text-sm font-medium">Nederlands</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Wake Lock Section */}
-                <div>
-                  <h3
-                    className="text-xs font-semibold uppercase tracking-widest mb-4"
-                    style={{ color: 'var(--text-tertiary)' }}
-                  >
-                    {t.settings.wakeLock}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setWakeLockEnabled(!wakeLockEnabled)}
-                    className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderColor: wakeLockEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
-                      borderWidth: wakeLockEnabled ? '1.5px' : '1px',
-                      color: 'var(--text-primary)',
-                    }}
-                    aria-label="Toggle wake lock"
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Smartphone size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
-                      <div className="text-left">
-                        <div className="text-sm font-medium">{t.settings.wakeLockDescription}</div>
-                      </div>
-                    </div>
-                    <div
-                      className="relative w-11 h-6 rounded-full transition-all shrink-0"
-                      style={{
-                        backgroundColor: wakeLockEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
-                      }}
-                    >
-                      <motion.div
-                        className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
-                        style={{
-                          backgroundColor: wakeLockEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
-                        }}
-                        animate={{ left: wakeLockEnabled ? 22 : 2 }}
-                        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                      />
-                    </div>
-                  </button>
-                </div>
-
-                {/* Background Music Section */}
-                <div>
-                  <h3
-                    className="text-xs font-semibold uppercase tracking-widest mb-4"
-                    style={{ color: 'var(--text-tertiary)' }}
-                  >
-                    {t?.music?.title || 'Background Music'}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setMusicEnabled(!musicEnabled)}
-                    className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderColor: musicEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
-                      borderWidth: musicEnabled ? '1.5px' : '1px',
-                      color: 'var(--text-primary)',
-                    }}
-                    aria-label="Toggle background music"
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Music size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
-                      <div className="text-left">
-                        <div className="text-sm font-medium">Enable focus music</div>
-                      </div>
-                    </div>
-                    <div
-                      className="relative w-11 h-6 rounded-full transition-all shrink-0"
-                      style={{
-                        backgroundColor: musicEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
-                      }}
-                    >
-                      <motion.div
-                        className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
-                        style={{
-                          backgroundColor: musicEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
-                        }}
-                        animate={{ left: musicEnabled ? 22 : 2 }}
-                        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                      />
-                    </div>
-                  </button>
-                </div>
-
-                {/* Phone Pickup Detection Section */}
-                {deviceMotion.isSupported && (
-                  <div>
-                    <h3
-                      className="text-xs font-semibold uppercase tracking-widest mb-4"
-                      style={{ color: 'var(--text-tertiary)' }}
-                    >
-                      {t?.pickupDetection?.title || 'Phone Pickup Detection'}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={handlePickupToggle}
-                      className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
-                      style={{
-                        backgroundColor: 'var(--bg-secondary)',
-                        borderColor: pickupDetectionEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: pickupDetectionEnabled ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="Toggle phone pickup detection"
-                    >
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <Vibrate size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
-                        <div className="text-left">
-                          <div className="text-sm font-medium">
-                            {t?.pickupDetection?.actionLabel || 'Enable pickup detection'}
-                          </div>
-                          {deviceMotion.permissionDenied && (
-                            <div className="text-xs mt-1" style={{ color: '#f87171' }}>
-                              {t?.pickupDetection?.permissionDenied || 'Permission denied'}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div
-                        className="relative w-11 h-6 rounded-full transition-all shrink-0"
-                        style={{
-                          backgroundColor: pickupDetectionEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
-                        }}
-                      >
-                        <motion.div
-                          className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
-                          style={{
-                            backgroundColor: pickupDetectionEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
-                          }}
-                          animate={{ left: pickupDetectionEnabled ? 22 : 2 }}
-                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                        />
-                      </div>
-                    </button>
-                  </div>
-                )}
-
-                {/* Notifications Section */}
-                {'Notification' in window && (
-                  <div>
-                    <h3
-                      className="text-xs font-semibold uppercase tracking-widest mb-4"
-                      style={{ color: 'var(--text-tertiary)' }}
-                    >
-                      {t?.settings?.notificationsTitle || 'Notifications'}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={handleNotificationsToggle}
-                      className="w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98]"
-                      style={{
-                        backgroundColor: 'var(--bg-secondary)',
-                        borderColor: notificationsEnabled ? 'var(--text-primary)' : 'var(--border-secondary)',
-                        borderWidth: notificationsEnabled ? '1.5px' : '1px',
-                        color: 'var(--text-primary)',
-                      }}
-                      aria-label="Toggle notifications"
-                    >
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <Bell size={20} strokeWidth={1.5} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
-                        <div className="text-left">
-                          <div className="text-sm font-medium">
-                            {t?.settings?.notificationsActionLabel || 'Enable notifications'}
-                          </div>
-                          {notificationPermissionStatus === 'denied' && (
-                            <div className="text-xs mt-1" style={{ color: '#f87171' }}>
-                              {t?.settings?.notificationsDenied || 'Permission denied - check app settings'}
-                            </div>
-                          )}
-                          {notificationPermissionStatus === 'granted' && (
-                            <div className="text-xs mt-1" style={{ color: '#4ade80' }}>
-                              {t?.settings?.notificationsGranted || 'Notifications enabled'}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div
-                        className="relative w-11 h-6 rounded-full transition-all shrink-0"
-                        style={{
-                          backgroundColor: notificationsEnabled ? 'var(--text-primary)' : 'var(--border-primary)',
-                        }}
-                      >
-                        <motion.div
-                          className="absolute top-0.5 w-5 h-5 rounded-full shadow-md"
-                          style={{
-                            backgroundColor: notificationsEnabled ? 'var(--bg-primary)' : 'var(--bg-secondary)',
-                          }}
-                          animate={{ left: notificationsEnabled ? 22 : 2 }}
-                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                        />
-                      </div>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </>
+            </button>
+          </div>
         )}
-      </AnimatePresence>
-    </>
+
+        {/* Notifications Section */}
+        {'Notification' in window && (
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+              {t?.settings?.notificationsTitle || 'Notifications'}
+            </h3>
+            <button
+              type="button"
+              onClick={handleNotificationsToggle}
+              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-900 ${
+                notificationsEnabled ? 'border-zinc-100' : 'border-zinc-800'
+              }`}
+              aria-label="Toggle notifications"
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Bell size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+                <div className="text-left">
+                  <div className="text-sm font-medium text-white">
+                    {t?.settings?.notificationsActionLabel || 'Enable notifications'}
+                  </div>
+                  {notificationPermissionStatus === 'denied' && (
+                    <div className="text-xs mt-1 text-red-400">
+                      {t?.settings?.notificationsDenied || 'Permission denied - check app settings'}
+                    </div>
+                  )}
+                  {notificationPermissionStatus === 'granted' && (
+                    <div className="text-xs mt-1 text-green-400">
+                      {t?.settings?.notificationsGranted || 'Notifications enabled'}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div
+                className={`relative w-11 h-6 rounded-full transition-all shrink-0 ${
+                  notificationsEnabled ? 'bg-zinc-100' : 'bg-zinc-800'
+                }`}
+              >
+                <motion.div
+                  className={`absolute top-0.5 w-5 h-5 rounded-full shadow-md ${
+                    notificationsEnabled ? 'bg-zinc-950' : 'bg-zinc-900'
+                  }`}
+                  animate={{ left: notificationsEnabled ? 22 : 2 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                />
+              </div>
+            </button>
+          </div>
+        )}
+
+        {/* Support Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-600">
+            {t.settings.support}
+          </h3>
+          <div className="space-y-3">
+            {/* Bug Report Button/Form */}
+            {!showBugReportForm ? (
+              <button
+                type="button"
+                onClick={() => setShowBugReportForm(true)}
+                className="w-full flex items-center justify-between p-4 rounded-2xl border border-zinc-800 bg-zinc-900 hover:border-zinc-700 transition-all gap-3 active:scale-[0.98]"
+              >
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Bug size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+                  <div className="text-left">
+                    <div className="text-sm font-medium text-white">{t.settings.bugReport}</div>
+                    <div className="text-xs text-zinc-600 mt-0.5">{t.settings.bugReportDescription}</div>
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <motion.form
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                onSubmit={handleBugReportSubmit}
+                className="p-4 rounded-2xl border border-zinc-800 bg-zinc-900 space-y-4"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Bug size={18} strokeWidth={1.5} className="text-zinc-500" />
+                    <span className="text-sm font-medium text-white">{t.settings.bugReport}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBugReportForm(false);
+                      setBugDescription('');
+                      setBugSteps('');
+                    }}
+                    className="text-zinc-600 hover:text-zinc-400 transition-colors"
+                    aria-label="Close bug report form"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-500 mb-2">
+                    {t.settings.bugReportDescribeLabel}
+                  </label>
+                  <textarea
+                    value={bugDescription}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBugDescription(e.target.value)}
+                    placeholder={t.settings.bugReportPlaceholder}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-zinc-700 resize-none"
+                    rows={3}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-500 mb-2">
+                    {t.settings.bugReportSteps}
+                  </label>
+                  <textarea
+                    value={bugSteps}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBugSteps(e.target.value)}
+                    placeholder={t.settings.bugReportStepsPlaceholder}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-zinc-700 resize-none"
+                    rows={3}
+                  />
+                </div>
+
+                <div className="text-xs text-zinc-600">
+                  {t.settings.bugReportDeviceInfo}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!bugDescription.trim() || isSubmitting}
+                  className="w-full py-2.5 bg-zinc-100 hover:bg-zinc-200 disabled:bg-zinc-800 disabled:text-zinc-600 text-zinc-950 font-medium rounded-xl transition-colors text-sm"
+                >
+                  {isSubmitting ? t.settings.bugReportSending : submitStatus === 'success' ? t.settings.bugReportSent : t.settings.bugReportSend}
+                </button>
+
+                {submitStatus === 'error' && (
+                  <div className="text-xs text-red-500 text-center">
+                    {t.settings.bugReportError}
+                  </div>
+                )}
+
+                {submitStatus === 'success' && (
+                  <div className="text-xs text-green-500 text-center">
+                    {t.settings.bugReportSuccess}
+                  </div>
+                )}
+              </motion.form>
+            )}
+
+            {/* Buy Me a Coffee Button */}
+            <a
+              href="https://www.buymeacoffee.com/yourusername"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-between p-4 rounded-2xl border border-zinc-800 bg-zinc-900 hover:border-zinc-700 transition-all gap-3 active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Coffee size={20} strokeWidth={1.5} className="shrink-0 text-zinc-500" />
+                <div className="text-left">
+                  <div className="text-sm font-medium text-white">{t.settings.buyMeACoffee}</div>
+                  <div className="text-xs text-zinc-600 mt-0.5">{t.settings.madeBy} IMDigital</div>
+                </div>
+              </div>
+              <ExternalLink size={16} className="text-zinc-600" />
+            </a>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="pt-4 pb-8 border-t border-zinc-800">
+          <div className="flex items-center justify-center gap-2 text-xs text-zinc-600 font-mono">
+            <span>{t.appName}</span>
+            <span>•</span>
+            <span>{t.settings.version} {APP_VERSION}</span>
+          </div>
+          <div className="text-center text-xs text-zinc-700 mt-2">
+            {t.settings.madeBy}{' '}
+            <a
+              href="https://imdigital.info"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-zinc-600 hover:text-zinc-400 transition-colors underline decoration-zinc-800 hover:decoration-zinc-600"
+            >
+              IMDigital
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

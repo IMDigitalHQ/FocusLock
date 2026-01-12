@@ -59,6 +59,7 @@ const Dashboard: React.FC = () => {
   const [editingDuration, setEditingDuration] = useState('');
   const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
+  const [isPWA, setIsPWA] = useState(false);
   const [showFocusRoom, setShowFocusRoom] = useState(false);
   const [roomParticipants, setRoomParticipants] = useState<Participant[]>([]);
   const [isInFocusRoom, setIsInFocusRoom] = useState(false);
@@ -71,9 +72,13 @@ const Dashboard: React.FC = () => {
   const sessionsLabel = sessionsToNormal === 1 ? t.strictness.session : t.strictness.sessions;
   const isInCooldown = checkCooldownStatus();
 
-  // Check voice support on mount
+  // Check voice support and PWA mode on mount
   useEffect(() => {
     setVoiceSupported(isSpeechRecognitionSupported());
+    // Detect if running as PWA (standalone mode)
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+      || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    setIsPWA(isStandalone);
   }, []);
 
   // Set up Focus Room listeners
@@ -265,7 +270,6 @@ const Dashboard: React.FC = () => {
   return (
     <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full relative">
       <InstallPrompt />
-      <SettingsMenu isOpen={showSettings} onClose={() => setShowSettings(false)} />
 
       {/* Voice Assistant Modal */}
       <VoiceAssistant
@@ -273,6 +277,20 @@ const Dashboard: React.FC = () => {
         onClose={() => setShowVoiceAssistant(false)}
         onTaskCreated={handleVoiceTaskCreated}
       />
+
+      {/* Settings Overlay */}
+      <AnimatePresence>
+        {showSettings && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-50 bg-zinc-950"
+          >
+            <SettingsMenu isOpen={showSettings} onClose={() => setShowSettings(false)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Insights Overlay */}
       <AnimatePresence>
@@ -875,8 +893,11 @@ const Dashboard: React.FC = () => {
         )}
       </div>
 
-      {/* Floating Action / Add Modal */}
-      <div className="absolute bottom-0 left-6 right-6 pb-6 flex flex-col gap-3" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 1.5rem))' }}>
+      {/* Floating Action / Add Modal - Extra padding in browser mode for browser nav bar */}
+      <div
+        className={`absolute bottom-0 left-6 right-6 flex flex-col gap-3 ${isPWA ? 'pb-6' : 'pb-20'}`}
+        style={{ paddingBottom: isPWA ? 'max(1.5rem, env(safe-area-inset-bottom, 1.5rem))' : 'max(5rem, calc(env(safe-area-inset-bottom, 0px) + 5rem))' }}
+      >
         <AnimatePresence>
           {isAdding && (
             <motion.form

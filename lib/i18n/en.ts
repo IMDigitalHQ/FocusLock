@@ -19,6 +19,23 @@ export const en = {
     notificationsGranted: 'Notifications enabled',
     notificationsDenied: 'Permission denied - check app settings',
     comingSoon: 'Coming soon...',
+    // Footer
+    version: 'Version',
+    madeBy: 'Made with focus by',
+    bugReport: 'Report a Bug',
+    bugReportDescription: 'Found an issue? Let us know',
+    bugReportPlaceholder: 'What happened?',
+    bugReportSteps: 'Steps to reproduce (optional)',
+    bugReportStepsPlaceholder: '1. Go to...\n2. Click on...\n3. See error...',
+    bugReportDeviceInfo: 'Device info will be automatically included',
+    bugReportSending: 'Sending...',
+    bugReportSent: 'Sent!',
+    bugReportSend: 'Send Bug Report',
+    bugReportError: 'Failed to send. Please try again or contact support@focuslock.nl',
+    bugReportSuccess: 'Thank you! Bug report sent successfully.',
+    bugReportDescribeLabel: 'Describe the issue *',
+    support: 'Support',
+    buyMeACoffee: 'Buy Me a Coffee',
   },
 
   // Dashboard
@@ -373,6 +390,8 @@ export const en = {
     priority: 'priority',
     detected: 'I detected "{task}" for {duration}{subtasks}{priority}. Confirm or try again.',
     taskAddedVoice: 'Task added!',
+    textInputPlaceholder: 'Type your task here...',
+    parseTask: 'Parse Task',
   },
 
   // Focus Mode Prompt
