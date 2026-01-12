@@ -4,11 +4,10 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { Task, WeeklyReviewNote, FocusInsight } from '../types';
+import { Task, FocusInsight } from '../types';
 import { db } from './db';
 import { backgroundMusic } from './backgroundMusic';
 import { generateInsights, shouldShowInsights } from './focusPatterns';
-import { shouldShowWeeklyReview } from './weeklyReview';
 import { calculateSuggestedDuration, adjustForRecentPerformance } from './dynamicFocusLength';
 import { triggerHaptic, HAPTIC_PATTERNS } from './deviceIntegration';
 
@@ -110,23 +109,24 @@ export const taskChunkingActions = {
 
 /**
  * Weekly Review Actions
+ * TODO: Implement WeeklyReviewNote type and weeklyReview module
  */
-export const weeklyReviewActions = {
-  saveWeeklyReview: (set: any) => (note: WeeklyReviewNote) => {
-    set((state: any) => ({
-      weeklyReviewNotes: [...state.weeklyReviewNotes, note],
-      lastWeeklyReviewDate: Date.now(),
-    }));
-
-    // Persist to IndexedDB
-    db.saveWeeklyReview(note).catch(console.error);
-  },
-
-  shouldShowWeeklyReview: (get: any) => () => {
-    const state = get();
-    return shouldShowWeeklyReview(state.lastWeeklyReviewDate);
-  },
-};
+// export const weeklyReviewActions = {
+//   saveWeeklyReview: (set: any) => (note: WeeklyReviewNote) => {
+//     set((state: any) => ({
+//       weeklyReviewNotes: [...state.weeklyReviewNotes, note],
+//       lastWeeklyReviewDate: Date.now(),
+//     }));
+//
+//     // Persist to IndexedDB
+//     db.saveWeeklyReview(note).catch(console.error);
+//   },
+//
+//   shouldShowWeeklyReview: (get: any) => () => {
+//     const state = get();
+//     return shouldShowWeeklyReview(state.lastWeeklyReviewDate);
+//   },
+// };
 
 /**
  * Focus Patterns Actions
