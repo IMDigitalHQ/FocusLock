@@ -7,7 +7,7 @@
 Edit `lib/version.ts`:
 
 ```typescript
-export const APP_VERSION = '2.1.0';  // ← Change this
+export const APP_VERSION = '2.1.1';  // ← Change this
 export const DB_VERSION = 2;          // ← Bump if DB schema changed
 ```
 
