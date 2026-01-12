@@ -4,7 +4,7 @@
  * Version-aware cache invalidation for seamless updates
  */
 
-const APP_VERSION = '2.0.21';
+const APP_VERSION = '2.0.24';
 const CACHE_VERSION = `v${APP_VERSION}`;
 const CACHE_NAME = `focus-lock-${CACHE_VERSION}`;
 
@@ -63,7 +63,10 @@ self.addEventListener('install', (event) => {
           console.warn('[SW] Failed to parse index.html for assets');
         }
       })
-      .then(() => self.skipWaiting())
+      // Don't auto-activate - wait for manual trigger to avoid interrupting focus sessions
+      .then(() => {
+        console.log('[SW] Install complete, waiting for activation');
+      })
   );
 });
 

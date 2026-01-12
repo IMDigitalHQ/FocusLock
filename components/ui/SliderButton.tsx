@@ -79,7 +79,7 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
 
         {/* Label */}
         <motion.div
-          className="z-10 text-zinc-300 font-medium tracking-wide pointer-events-none"
+          className="z-10 text-zinc-300 font-medium tracking-wide pointer-events-none px-20 text-center"
           style={{ opacity: labelOpacity }}
         >
           {label}

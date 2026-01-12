@@ -64,7 +64,27 @@ export function useUpdateDetector(): UpdateState {
 
     // Listen for controller change (service worker took over)
     const handleControllerChange = () => {
-      console.log('[Update] New service worker activated, reloading page');
+      console.log('[Update] New service worker activated');
+      
+      // Check if user is in a focus session before reloading
+      try {
+        const storedState = localStorage.getItem('focus-lock-storage');
+        if (storedState) {
+          const state = JSON.parse(storedState);
+          const appMode = state?.state?.mode;
+          
+          // If in FOCUS mode, defer reload until session ends
+          if (appMode === 'FOCUS') {
+            console.log('[Update] User is in focus session, deferring reload');
+            localStorage.setItem('pending-update-reload', 'true');
+            return;
+          }
+        }
+      } catch (error) {
+        console.error('[Update] Error checking focus state:', error);
+      }
+      
+      console.log('[Update] Reloading page');
       window.location.reload();
     };
 

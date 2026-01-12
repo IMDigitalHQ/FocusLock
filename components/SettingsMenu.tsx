@@ -134,6 +134,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     if (notificationsEnabled) {
       // Just disable
       setNotificationsEnabled(false);
+      setNotificationPermissionStatus(Notification.permission);
       return;
     }
 
@@ -146,21 +147,28 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         return;
       }
 
-      // Request permission (will show browser prompt)
-      const permission = await Notification.requestPermission();
-      setNotificationPermissionStatus(permission);
+      try {
+        // Request permission (will show browser prompt)
+        const permission = await Notification.requestPermission();
+        setNotificationPermissionStatus(permission);
 
-      if (permission === 'granted') {
-        setNotificationsEnabled(true);
-        // Show confirmation notification
-        try {
-          new Notification(t.settings?.notificationsTitle || 'Notifications Enabled', {
-            body: t.settings?.notificationsBody || 'You will now receive focus session notifications',
-            icon: '/android-chrome-192x192.png',
-          });
-        } catch (error) {
-          console.error('Failed to show notification:', error);
+        if (permission === 'granted') {
+          setNotificationsEnabled(true);
+          // Show confirmation notification
+          try {
+            new Notification(t.settings?.notificationsTitle || 'Notifications Enabled', {
+              body: t.settings?.notificationsBody || 'You will now receive focus session notifications',
+              icon: '/android-chrome-192x192.png',
+            });
+          } catch (error) {
+            console.error('Failed to show notification:', error);
+          }
+        } else if (permission === 'denied') {
+          setNotificationsEnabled(false);
         }
+      } catch (error) {
+        console.error('Failed to request notification permission:', error);
+        setNotificationPermissionStatus(Notification.permission);
       }
     }
   };

@@ -70,6 +70,24 @@ export function usePWA() {
 
       // Listen for controller change (new SW activated)
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // Check if user is in a focus session before reloading
+        try {
+          const storedState = localStorage.getItem('focus-lock-storage');
+          if (storedState) {
+            const state = JSON.parse(storedState);
+            const appMode = state?.state?.mode;
+            
+            // If in FOCUS mode, defer reload until session ends
+            if (appMode === 'FOCUS') {
+              console.log('[PWA] User is in focus session, deferring reload');
+              localStorage.setItem('pending-update-reload', 'true');
+              return;
+            }
+          }
+        } catch (error) {
+          console.error('[PWA] Error checking focus state:', error);
+        }
+        
         // Reload to get new version
         window.location.reload();
       });

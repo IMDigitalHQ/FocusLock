@@ -34,6 +34,25 @@ const REWARD_RATIO = 0.3; // 30%
 const MAX_REWARD_MS = 20 * 60 * 1000; // 20 minutes max
 
 /**
+ * Helper: Check if there's a pending update and reload if focus session ended
+ */
+const checkPendingUpdate = (): void => {
+  try {
+    const pendingUpdate = localStorage.getItem('pending-update-reload');
+    if (pendingUpdate === 'true') {
+      console.log('[Update] Applying deferred update reload');
+      localStorage.removeItem('pending-update-reload');
+      // Small delay to allow cleanup to complete
+      setTimeout(() => {
+        window.location.reload();
+      }, 500);
+    }
+  } catch (error) {
+    console.error('[Update] Error checking pending update:', error);
+  }
+};
+
+/**
  * Helper: Get today's date in YYYY-MM-DD format
  */
 const getTodayDate = (): string => {
@@ -428,6 +447,9 @@ export const useStore = create<AppState>()(
               const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
               focusRoomService.updateFocusState(false, null, tasksCompleted, null);
             }
+
+            // Check for pending updates
+            checkPendingUpdate();
           } else {
             // More tasks available - keep locked, start new tracking session immediately
             const newSessionId = uuidv4();
@@ -666,6 +688,9 @@ export const useStore = create<AppState>()(
           consecutiveSuccesses: newState.consecutiveSuccesses,
           cooldownEndTime: newState.cooldownEndTime,
         }).catch(console.error);
+
+        // Check for pending updates
+        checkPendingUpdate();
       },
 
       checkUnlockStatus: () => {
@@ -767,6 +792,9 @@ export const useStore = create<AppState>()(
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
         }).catch(console.error);
+
+        // Check for pending updates
+        checkPendingUpdate();
       },
 
       finishEarlyAndExit: (taskId) => {
@@ -832,6 +860,9 @@ export const useStore = create<AppState>()(
           unlockEndTime: newState.unlockEndTime,
           lastFocusDuration: newState.lastFocusDuration,
         }).catch(console.error);
+
+        // Check for pending updates
+        checkPendingUpdate();
 
         // Update focus room if in a room
         if (focusRoomService.isInRoom()) {
@@ -924,6 +955,9 @@ export const useStore = create<AppState>()(
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
         }).catch(console.error);
+
+        // Check for pending updates
+        checkPendingUpdate();
       },
 
       // --- Strictness System Actions ---
