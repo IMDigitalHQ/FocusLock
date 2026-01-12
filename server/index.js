@@ -66,6 +66,14 @@ app.post('/api/bug-report', async (req, res) => {
       });
     }
 
+    // Log bug report to console (fallback if email fails)
+    console.log('===== BUG REPORT =====');
+    console.log('Version:', appVersion || 'Unknown');
+    console.log('Description:', description);
+    console.log('Steps:', steps || 'Not provided');
+    console.log('Device Info:', JSON.stringify(deviceInfo, null, 2));
+    console.log('======================');
+
     // Compose email
     const emailContent = `
 Bug Report - Focus Lock v${appVersion || 'Unknown'}
@@ -92,27 +100,33 @@ ${deviceInfo ? `
     `.trim();
 
     const mailOptions = {
-      from: process.env.EMAIL_USER,
+      from: process.env.EMAIL_USER || 'support@focuslock.nl',
       to: process.env.RECIPIENT_EMAIL || 'michanvdhoek@gmail.com',
       subject: `Focus Lock Bug Report - ${new Date().toLocaleDateString()}`,
       text: emailContent,
-      replyTo: process.env.EMAIL_USER
+      replyTo: process.env.EMAIL_USER || 'support@focuslock.nl'
     };
 
-    // Send email
-    await transporter.sendMail(mailOptions);
+    // Try to send email, but don't fail if it doesn't work
+    try {
+      await transporter.sendMail(mailOptions);
+      console.log('Bug report email sent successfully');
+    } catch (emailError) {
+      console.error('Failed to send email, but bug report was logged:', emailError.message);
+    }
 
-    console.log('Bug report email sent successfully');
+    // Always return success since we logged it
     res.json({
       success: true,
       message: 'Bug report submitted successfully'
     });
 
   } catch (error) {
-    console.error('Error sending bug report:', error);
+    console.error('Error processing bug report:', error);
     res.status(500).json({
       success: false,
-      error: 'Failed to submit bug report. Please try again later.'
+      error: 'Failed to submit bug report. Please try again later.',
+      details: error.message
     });
   }
 });
