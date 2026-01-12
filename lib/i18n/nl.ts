@@ -391,6 +391,8 @@ export const nl: Translation = {
     priority: 'prioriteit',
     detected: 'Ik heb "{task}" gedetecteerd voor {duration}{subtasks}{priority}. Bevestig of probeer opnieuw.',
     taskAddedVoice: 'Taak toegevoegd!',
+    textInputPlaceholder: 'Typ je taak hier...',
+    parseTask: 'Taak parseren',
   },
 
   // Focus Mode Prompt

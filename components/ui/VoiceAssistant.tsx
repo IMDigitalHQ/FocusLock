@@ -123,8 +123,20 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
 
   const startListening = async () => {
     // Use Whisper AI mode if available and enabled
-    if (useWhisper && aiReady) {
-      return startListeningWhisper();
+    if (useWhisper && aiReady && audioRecorderRef.current) {
+      try {
+        setState('listening');
+        setTranscript('');
+        setParsedCommand(null);
+        setErrorMessage('');
+        await audioRecorderRef.current.start();
+        return;
+      } catch (error) {
+        console.error('[VoiceAssistant] Failed to start audio recorder:', error);
+        setErrorMessage(t.voiceAssistant?.couldNotStartRecording || 'Could not start recording');
+        setState('error');
+        return;
+      }
     }
 
     // Fallback to Web Speech API
@@ -273,7 +285,37 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
     }
   };
 
-  const stopListening = () => {
+  const stopListening = async () => {
+    // Stop Whisper AI audio recording
+    if (useWhisper && audioRecorderRef.current && audioRecorderRef.current.isRecording()) {
+      try {
+        setState('processing');
+        const audioBlob = await audioRecorderRef.current.stop();
+
+        if (!audioBlob || audioBlob.size === 0) {
+          setErrorMessage(t.voiceAssistant?.noAudioRecorded || 'No audio recorded');
+          setState('error');
+          return;
+        }
+
+        console.log('[VoiceAssistant] Audio recorded, transcribing with Whisper...');
+        const transcriptionResult = await transcribeAudio(audioBlob);
+
+        if (transcriptionResult.text && transcriptionResult.text.length >= 2) {
+          await processTranscriptText(transcriptionResult.text);
+        } else {
+          setErrorMessage(t.voiceAssistant?.noSpeechDetected || 'No speech detected');
+          setState('error');
+        }
+        return;
+      } catch (error) {
+        console.error('[VoiceAssistant] Error stopping audio recorder:', error);
+        setErrorMessage(t.voiceAssistant?.errorProcessing || 'Error processing');
+        setState('error');
+        return;
+      }
+    }
+
     // Stop Web Speech API recognition
     if (speechRecognitionRef.current) {
       speechRecognitionRef.current.stop();
