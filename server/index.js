@@ -2,28 +2,44 @@ import express from 'express';
 import nodemailer from 'nodemailer';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 dotenv.config();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4173;
 
 // Middleware
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: [
+    'https://focuslock.nl',
+    'https://www.focuslock.nl',
+    'http://localhost:4173',
+    'http://localhost:5173'
+  ],
   credentials: true
 }));
 app.use(express.json());
 
 // Create email transporter for custom SMTP server
+const smtpPort = parseInt(process.env.SMTP_PORT || '587');
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || 'mail.focuslock.nl',
-  port: parseInt(process.env.SMTP_PORT || '465'),
-  secure: process.env.SMTP_PORT === '465', // true for 465, false for other ports
+  port: smtpPort,
+  secure: smtpPort === 465, // true for 465 (SSL), false for 587 (STARTTLS)
   auth: {
     user: process.env.EMAIL_USER || 'support@focuslock.nl',
     pass: process.env.EMAIL_PASS
-  }
+  },
+  tls: {
+    rejectUnauthorized: false // Allow self-signed certificates
+  },
+  connectionTimeout: 10000, // 10 second timeout
+  greetingTimeout: 10000
 });
 
 // Verify transporter configuration
@@ -34,6 +50,8 @@ transporter.verify((error, success) => {
     console.log('Email transporter ready');
   }
 });
+
+// API Routes - must come before static file serving
 
 // Bug report endpoint
 app.post('/api/bug-report', async (req, res) => {
@@ -103,11 +121,20 @@ ${deviceInfo ? `
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    service: 'focuslock-backend',
+    service: 'focuslock',
     timestamp: new Date().toISOString()
   });
 });
 
+// Serve static files from the dist folder
+const distPath = path.join(__dirname, '..', 'dist');
+app.use(express.static(distPath));
+
+// SPA fallback - serve index.html for all non-API routes
+app.get('*', (req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
+});
+
 app.listen(PORT, () => {
-  console.log(`Focus Lock backend running on port ${PORT}`);
+  console.log(`Focus Lock running on http://localhost:${PORT}`);
 });

@@ -22,11 +22,11 @@ interface PickupCallback {
 
 // Detection thresholds
 // Thresholds tuned to favor reliable detection when the phone goes from flat on a desk to being picked up
-const ACCELERATION_THRESHOLD = 8; // Sum of axis acceleration needed to count as movement
-const DEBOUNCE_MS = 3000; // Minimum time between detections
-const DETECTION_WINDOW_MS = 8000; // How long after leaving flat we still consider it a pickup
-const UPRIGHT_ANGLE_MIN = 25; // Minimum angle to consider "upright"
-const UPRIGHT_ANGLE_MAX = 155; // Maximum angle to consider "upright"
+const ACCELERATION_THRESHOLD = 5; // Sum of axis acceleration needed to count as movement (lowered for better sensitivity)
+const DEBOUNCE_MS = 2000; // Minimum time between detections (reduced to catch more pickups)
+const DETECTION_WINDOW_MS = 12000; // How long after leaving flat we still consider it a pickup (increased for reliability)
+const UPRIGHT_ANGLE_MIN = 20; // Minimum angle to consider "upright" (lowered to catch more angles)
+const UPRIGHT_ANGLE_MAX = 160; // Maximum angle to consider "upright" (increased for more angles)
 
 /**
  * Custom hook for detecting phone pickup during focus sessions
@@ -193,7 +193,17 @@ export function useDeviceMotion(
             const motionPickup = isNowUpright && isSignificantMovement && (recentlyLeftFlat || wasRecentlyFlat);
 
             if (notDebounced && (orientationPickup || motionPickup)) {
+                console.log('[DeviceMotion] Pickup detected!', {
+                    orientationPickup,
+                    motionPickup,
+                    beta: orientationBeta.current,
+                    acceleration: totalAcceleration,
+                    timeSinceFlat: now - lastFlatTime.current,
+                    timeSinceFlatExit: now - lastFlatExitTime.current
+                });
                 lastPickupTime.current = now;
+                // Reset lastFlatExitTime so next pickup from flat works correctly
+                lastFlatExitTime.current = 0;
                 setPickupCount(prev => {
                     const newCount = prev + 1;
                     if (onPickup) {

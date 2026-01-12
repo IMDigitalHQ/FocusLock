@@ -42,11 +42,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setSubmitStatus(null);
 
     try {
-      // Use relative URL for production, or localhost for development
-      const apiUrl = window.location.hostname === 'localhost'
-        ? 'http://localhost:4173/api/bug-report'
-        : '/api/bug-report';
-      const response = await fetch(apiUrl, {
+      // Use relative URL - frontend and API are on the same server
+      const response = await fetch('/api/bug-report', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

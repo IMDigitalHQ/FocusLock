@@ -74,7 +74,7 @@ const LockScreen: React.FC = () => {
   // Screen Dimmer (screensaver mode)
   const [isDimmed, setIsDimmed] = useState(false);
   const dimmerTimeoutRef = useRef<number | null>(null);
-  const DIMMER_TIMEOUT_MS = 60 * 1000; // 60 seconds of inactivity
+  const DIMMER_TIMEOUT_MS = 30 * 1000; // 30 seconds of inactivity
 
   // Get strictness configuration
   const strictnessConfig = getStrictnessConfig(focusIntegrityLevel, t);
@@ -329,7 +329,10 @@ const LockScreen: React.FC = () => {
   const shouldDim = wakeLockEnabled && screenDimmerEnabled;
 
   const resetDimmerTimeout = useCallback(() => {
-    if (!shouldDim) return;
+    if (!shouldDim) {
+      console.log('[LockScreen] Dimmer disabled - shouldDim is false');
+      return;
+    }
 
     // Clear existing timeout
     if (dimmerTimeoutRef.current) {
@@ -339,8 +342,10 @@ const LockScreen: React.FC = () => {
     // Reset dimmed state
     setIsDimmed(false);
 
+    console.log('[LockScreen] Starting dimmer timeout (30s)');
     // Set new timeout
     dimmerTimeoutRef.current = window.setTimeout(() => {
+      console.log('[LockScreen] Dimming screen now');
       setIsDimmed(true);
     }, DIMMER_TIMEOUT_MS);
   }, [shouldDim]);
@@ -355,30 +360,72 @@ const LockScreen: React.FC = () => {
 
   // Setup dimmer timeout and event listeners
   useEffect(() => {
+    console.log('[LockScreen] Dimmer effect running, shouldDim:', shouldDim, 'wakeLock:', wakeLockEnabled, 'screenDimmer:', screenDimmerEnabled);
+
     if (!shouldDim) {
       setIsDimmed(false);
+      if (dimmerTimeoutRef.current) {
+        window.clearTimeout(dimmerTimeoutRef.current);
+        dimmerTimeoutRef.current = null;
+      }
       return;
     }
 
-    // Start the dimmer timeout
-    resetDimmerTimeout();
+    let lastInteractionTime = Date.now();
+    const THROTTLE_MS = 5000; // Only reset timer every 5 seconds max (unless dimmed)
+
+    // Start the dimmer timeout immediately when entering lock screen
+    console.log('[LockScreen] Starting initial dimmer timeout (30s)');
+    dimmerTimeoutRef.current = window.setTimeout(() => {
+      console.log('[LockScreen] Dimming screen now');
+      setIsDimmed(true);
+    }, DIMMER_TIMEOUT_MS);
+
+    // Handle user interaction to wake screen and reset timeout
+    const handleInteraction = () => {
+      const now = Date.now();
+      const timeSinceLastInteraction = now - lastInteractionTime;
+
+      // Always wake from dim immediately
+      // Otherwise throttle timer resets to avoid constant resets from mousemove
+      setIsDimmed(prev => {
+        const wasDimmed = prev;
+
+        if (wasDimmed || timeSinceLastInteraction > THROTTLE_MS) {
+          console.log('[LockScreen] User interaction detected, resetting dimmer timeout');
+          lastInteractionTime = now;
+
+          // Clear and restart timeout
+          if (dimmerTimeoutRef.current) {
+            window.clearTimeout(dimmerTimeoutRef.current);
+          }
+          dimmerTimeoutRef.current = window.setTimeout(() => {
+            console.log('[LockScreen] Dimming screen after 30s of inactivity');
+            setIsDimmed(true);
+          }, DIMMER_TIMEOUT_MS);
+        }
+
+        return false; // Always un-dim on interaction
+      });
+    };
 
     // Add event listeners for user interaction
     const events = ['touchstart', 'touchmove', 'click', 'mousemove', 'keydown'];
     events.forEach(event => {
-      document.addEventListener(event, handleWakeScreen, { passive: true });
+      document.addEventListener(event, handleInteraction, { passive: true });
     });
 
     return () => {
       // Cleanup
       if (dimmerTimeoutRef.current) {
         window.clearTimeout(dimmerTimeoutRef.current);
+        dimmerTimeoutRef.current = null;
       }
       events.forEach(event => {
-        document.removeEventListener(event, handleWakeScreen);
+        document.removeEventListener(event, handleInteraction);
       });
     };
-  }, [shouldDim, handleWakeScreen, resetDimmerTimeout]);
+  }, [shouldDim, wakeLockEnabled, screenDimmerEnabled]);
 
   return (
     <div
@@ -415,6 +462,7 @@ const LockScreen: React.FC = () => {
       {/* Phone Pickup Reminder */}
       <PickupReminder
         visible={showPickupReminder}
+        pickupCount={deviceMotion.pickupCount}
         onDismiss={() => setShowPickupReminder(false)}
         isFlat={deviceMotion.debug?.flat || false}
       />

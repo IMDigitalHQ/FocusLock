@@ -1,25 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Smartphone } from 'lucide-react';
 import { useLocale } from '../../hooks/useLocale';
 
 interface PickupReminderProps {
     visible: boolean;
+    pickupCount?: number; // Counter to force re-trigger on each pickup
     onDismiss?: () => void;
     isFlat?: boolean; // Dismiss when phone is put back down
 }
+
+// Minimum time the reminder should be visible before isFlat can dismiss it
+const MIN_DISPLAY_TIME_MS = 1500;
 
 /**
  * Prominent overlay shown when phone pickup is detected
  * Auto-dismisses after 4 seconds
  */
-export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismiss, isFlat }) => {
+export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupCount = 0, onDismiss, isFlat }) => {
     const { t } = useLocale();
     const [show, setShow] = useState(false);
+    const showStartTimeRef = useRef<number>(0);
+    const lastPickupCountRef = useRef<number>(0);
 
+    // Trigger show when visible becomes true OR pickupCount changes (new pickup event)
     useEffect(() => {
-        if (visible) {
+        // Check if this is a new pickup event (pickupCount increased)
+        const isNewPickup = pickupCount > lastPickupCountRef.current;
+        lastPickupCountRef.current = pickupCount;
+
+        if (visible || isNewPickup) {
+            // Always set show to true and record the start time
             setShow(true);
+            showStartTimeRef.current = Date.now();
+
+            console.log('[PickupReminder] Showing reminder, pickupCount:', pickupCount);
 
             // Trigger vibration to get attention
             if ('vibrate' in navigator) {
@@ -29,19 +44,24 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, onDismi
 
             // Auto-dismiss after 4 seconds
             const timer = setTimeout(() => {
+                console.log('[PickupReminder] Auto-dismissing after timeout');
                 setShow(false);
                 onDismiss?.();
             }, 4000);
 
             return () => clearTimeout(timer);
         }
-    }, [visible, onDismiss]);
+    }, [visible, pickupCount, onDismiss]);
 
-    // Dismiss immediately when phone goes back to flat
+    // Dismiss when phone goes back to flat, but only after minimum display time
     useEffect(() => {
         if (show && isFlat) {
-            setShow(false);
-            onDismiss?.();
+            const timeSinceShow = Date.now() - showStartTimeRef.current;
+            if (timeSinceShow >= MIN_DISPLAY_TIME_MS) {
+                console.log('[PickupReminder] Dismissing because phone is flat');
+                setShow(false);
+                onDismiss?.();
+            }
         }
     }, [isFlat, show, onDismiss]);
 
