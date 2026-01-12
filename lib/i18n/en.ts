@@ -38,6 +38,10 @@ export const en = {
     bugReportDescribeLabel: 'Describe the issue *',
     support: 'Support',
     buyMeACoffee: 'Buy Me a Coffee',
+    updateAvailable: 'Update Available',
+    updateDescription: 'A new version is ready',
+    updateButton: 'Update Now',
+    noUpdateAvailable: 'No updates available',
   },
 
   // Dashboard

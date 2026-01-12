@@ -40,6 +40,10 @@ export const nl: Translation = {
     bugReportDescribeLabel: 'Beschrijf het probleem *',
     support: 'Steun',
     buyMeACoffee: 'Koop een Koffie',
+    updateAvailable: 'Update Beschikbaar',
+    updateDescription: 'Een nieuwe versie is klaar',
+    updateButton: 'Nu Updaten',
+    noUpdateAvailable: 'Geen updates beschikbaar',
   },
 
   // Dashboard

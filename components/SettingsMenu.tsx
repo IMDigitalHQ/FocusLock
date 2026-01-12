@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
 import { useDeviceMotion } from '../hooks/useDeviceMotion';
+import { usePWA } from '../hooks/usePWA';
 import { Locale } from '../types';
 import { APP_VERSION } from '../lib/version';
 
@@ -90,6 +91,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     notificationsEnabled,
     setNotificationsEnabled,
   } = useStore();
+
+  // PWA update detection
+  const { updateAvailable, applyUpdate } = usePWA();
 
   // Device motion for permission checking
   const deviceMotion = useDeviceMotion(false);
@@ -568,13 +572,36 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="pt-4 pb-8 border-t border-zinc-200 dark:border-zinc-800">
+        <div className="pt-4 pb-8 border-t border-zinc-200 dark:border-zinc-800 space-y-4">
+          {/* Update button */}
+          {updateAvailable && (
+            <button
+              type="button"
+              onClick={applyUpdate}
+              className="w-full flex items-center justify-between p-4 rounded-2xl border border-green-500/30 dark:border-green-400/30 bg-green-50 dark:bg-green-950/30 hover:border-green-500/50 dark:hover:border-green-400/50 transition-all gap-3 active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Download size={20} strokeWidth={1.5} className="shrink-0 text-green-600 dark:text-green-400" />
+                <div className="text-left">
+                  <div className="text-sm font-medium text-green-900 dark:text-green-100">{t.settings.updateAvailable}</div>
+                  <div className="text-xs text-green-700 dark:text-green-400 mt-0.5">{t.settings.updateDescription}</div>
+                </div>
+              </div>
+              <div className="px-3 py-1.5 bg-green-600 dark:bg-green-500 text-white dark:text-zinc-950 text-xs font-medium rounded-lg">
+                {t.settings.updateButton}
+              </div>
+            </button>
+          )}
+
+          {/* Version info */}
           <div className="flex items-center justify-center gap-2 text-xs text-zinc-500 dark:text-zinc-600 font-mono">
             <span>{t.appName}</span>
             <span>•</span>
             <span>{t.settings.version} {APP_VERSION}</span>
           </div>
-          <div className="text-center text-xs text-zinc-600 dark:text-zinc-700 mt-2">
+
+          {/* Made by */}
+          <div className="text-center text-xs text-zinc-600 dark:text-zinc-700">
             {t.settings.madeBy}{' '}
             <a
               href="https://imdigital.info"
