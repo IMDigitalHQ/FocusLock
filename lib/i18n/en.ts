@@ -91,7 +91,8 @@ export const en = {
     thresholdLabel: '15m',
     goalLabel: 'Goal',
     minForBreak: 'min for break',
-    minNeededForBreak: 'min needed for break',    planned: 'planned',    planned: 'planned',
+    minNeededForBreak: 'min needed for break',
+    planned: 'planned',
   },
 
   // Task Switcher
