@@ -311,7 +311,7 @@ const Dashboard: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-light tracking-tight text-white mb-1">{t.appName}</h1>
+              <h1 className="text-3xl font-light tracking-tight text-zinc-950 dark:text-white mb-1">{t.appName}</h1>
               <AnimatePresence>
                 {showStrictnessIcon && focusIntegrityLevel > 0 && (
                   <motion.button
@@ -1043,7 +1043,7 @@ const Dashboard: React.FC = () => {
             </Button>
             {voiceSupported && (
               <Button variant="secondary" onClick={() => setShowVoiceAssistant(true)} className="w-18 flex-shrink-0">
-                <Mic className="w-6 h-6 text-zinc-300" />
+                <Mic className="w-6 h-6" />
               </Button>
             )}
           </div>

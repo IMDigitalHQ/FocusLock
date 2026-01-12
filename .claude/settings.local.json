@@ -10,7 +10,8 @@
       "Bash(ls:*)",
       "Bash(npm install:*)",
       "Bash(curl:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(npm uninstall:*)"
     ]
   }
 }

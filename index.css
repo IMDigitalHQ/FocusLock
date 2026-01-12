@@ -3,6 +3,10 @@
  * Minimal, production-ready CSS
  */
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /* Theme Variables */
 :root[data-theme='dark'] {
   --bg-primary: #09090b;
