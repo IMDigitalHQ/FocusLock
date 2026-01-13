@@ -17,6 +17,10 @@ export const nl: Translation = {
     wakeLockDescription: 'Houd scherm wakker tijdens focussessies',
     screenDimmer: 'Scherm Dimmer',
     screenDimmerDescription: 'Dim scherm na inactiviteit om batterij te besparen',
+    dailyGoal: 'Dagelijks Focusdoel',
+    dailyGoalTitle: 'Dagelijks Focusstreven',
+    dailyGoalDescription: 'Stel je dagelijkse focussessie doel in',
+    perDay: 'per dag',
     notificationsTitle: 'Meldingen',
     notificationsActionLabel: 'Meldingen inschakelen',
     notificationsBody: 'Je ontvangt nu meldingen voor focussessies',
@@ -530,6 +534,25 @@ export const nl: Translation = {
     sharedBy: 'door',
     yourTasks: 'Jouw Taken',
     kick: 'Verwijder uit room',
+  },
+
+  // Calendar
+  calendar: {
+    title: 'Kalender',
+    subtitle: 'Volg je dagelijkse focusvoortgang',
+    goalLabel: 'Dagelijks Doel:',
+    daysCompleted: 'dagen voltooid',
+    totalFocused: 'Totaal gefocust',
+    goalCompletion: 'Doelvoortgang',
+    previousMonth: 'Vorige maand',
+    nextMonth: 'Volgende maand',
+    today: 'Vandaag',
+    sessions: 'sessies',
+    complete: 'voltooid',
+    noActivity: 'Geen activiteit',
+    someProgress: 'Enige voortgang',
+    halfwayThere: 'Halverwege',
+    goalComplete: 'Doel behaald',
   },
 };
 

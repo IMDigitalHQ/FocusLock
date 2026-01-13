@@ -101,25 +101,6 @@ export const FloatingActionMenu: React.FC<FloatingActionMenuProps> = ({
                             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                             className="flex flex-col items-center gap-4"
                         >
-                            {/* Main Start Focus Button - Big and Prominent */}
-                            <div className="flex flex-col items-center gap-2">
-                                <motion.button
-                                    onClick={handleStartFocus}
-                                    disabled={isStartDisabled}
-                                    className={`w-20 h-20 rounded-full flex items-center justify-center shadow-2xl transition-all ${isStartDisabled
-                                            ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
-                                            : 'bg-white text-zinc-900 shadow-[0_0_50px_-10px_rgba(255,255,255,0.6)] hover:scale-105'
-                                        }`}
-                                    whileHover={isStartDisabled ? {} : { scale: 1.05 }}
-                                    whileTap={isStartDisabled ? {} : { scale: 0.95 }}
-                                >
-                                    <Play size={32} className={isStartDisabled ? '' : 'fill-current'} />
-                                </motion.button>
-                                <span className="text-xs text-zinc-400 font-medium">
-                                    {getStartButtonLabel()}
-                                </span>
-                            </div>
-
                             {/* Horizontal Action Buttons */}
                             <div className="flex items-center gap-2 bg-zinc-900/95 backdrop-blur-xl rounded-2xl px-3 py-2 border border-zinc-800/50 shadow-2xl">
                                 {/* Task */}
@@ -146,8 +127,31 @@ export const FloatingActionMenu: React.FC<FloatingActionMenuProps> = ({
                                     </button>
                                 )}
 
+                                {/* Main Start Focus Button - In the middle, bigger */}
+                                <button
+                                    type="button"
+                                    onClick={handleStartFocus}
+                                    disabled={isStartDisabled}
+                                    className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-zinc-800 transition-colors"
+                                >
+                                    <motion.div
+                                        className={`w-16 h-16 rounded-full flex items-center justify-center transition-all shadow-lg ${isStartDisabled
+                                                ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                                                : 'bg-white text-zinc-900 shadow-[0_0_30px_-5px_rgba(255,255,255,0.4)]'
+                                            }`}
+                                        whileHover={isStartDisabled ? {} : { scale: 1.1 }}
+                                        whileTap={isStartDisabled ? {} : { scale: 0.95 }}
+                                    >
+                                        <Play size={28} className={isStartDisabled ? '' : 'fill-current'} />
+                                    </motion.div>
+                                    <span className="text-[10px] text-zinc-500 uppercase tracking-wide font-medium">
+                                        {getStartButtonLabel().length > 12 ? 'Start' : getStartButtonLabel()}
+                                    </span>
+                                </button>
+
                                 {/* Alerts */}
                                 <button
+                                    type="button"
                                     onClick={() => { setIsExpanded(false); onNotifications(); }}
                                     className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-zinc-800 transition-colors"
                                 >
@@ -162,6 +166,7 @@ export const FloatingActionMenu: React.FC<FloatingActionMenuProps> = ({
 
                                 {/* Room */}
                                 <button
+                                    type="button"
                                     onClick={() => { setIsExpanded(false); onFocusRoom(); }}
                                     className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-zinc-800 transition-colors"
                                 >

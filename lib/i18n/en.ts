@@ -15,6 +15,10 @@ export const en = {
     wakeLockDescription: 'Keep screen awake during focus sessions',
     screenDimmer: 'Screen Dimmer',
     screenDimmerDescription: 'Dim screen after inactivity to save battery',
+    dailyGoal: 'Daily Focus Goal',
+    dailyGoalTitle: 'Daily Focus Target',
+    dailyGoalDescription: 'Set your daily focus session goal',
+    perDay: 'per day',
     notificationsTitle: 'Notifications',
     notificationsActionLabel: 'Enable notifications',
     notificationsBody: 'You will now receive focus session notifications',
@@ -529,6 +533,25 @@ export const en = {
     sharedBy: 'by',
     yourTasks: 'Your Tasks',
     kick: 'Remove from room',
+  },
+
+  // Calendar
+  calendar: {
+    title: 'Calendar',
+    subtitle: 'Track your daily focus progress',
+    goalLabel: 'Daily Goal:',
+    daysCompleted: 'days completed',
+    totalFocused: 'Total focused',
+    goalCompletion: 'Goal completion',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    today: 'Today',
+    sessions: 'sessions',
+    complete: 'complete',
+    noActivity: 'No activity',
+    someProgress: 'Some progress',
+    halfwayThere: 'Halfway there',
+    goalComplete: 'Goal complete',
   },
 };
 

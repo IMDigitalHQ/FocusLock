@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, TrendingUp, Layers, Shield, ShieldAlert, ShieldCheck, Settings, Users, Sparkles, Infinity } from 'lucide-react';
+import { Plus, X, Play, TrendingUp, Layers, Shield, ShieldAlert, ShieldCheck, Settings, Users, Sparkles, Infinity, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
+import { CalendarView } from './CalendarView';
 import { SettingsMenu } from '../SettingsMenu';
 import { useLocale } from '../../hooks/useLocale';
 import { getStrictnessConfig, formatCooldownTime, getCooldownTimeRemaining, getReturnToNormalEstimate } from '../../lib/strictness';
@@ -46,6 +47,7 @@ const Dashboard: React.FC = () => {
   const { t } = useLocale();
   const [isAdding, setIsAdding] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDuration, setNewTaskDuration] = useState('25');
@@ -319,6 +321,22 @@ const Dashboard: React.FC = () => {
         )}
       </AnimatePresence>
 
+      {/* Calendar Overlay */}
+      <AnimatePresence>
+        {showCalendar && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-50 bg-zinc-950"
+          >
+            <CalendarView
+              onBack={() => setShowCalendar(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header */}
       <header className={`flex justify-between items-start mb-12 pt-4 ${showWalkthrough ? 'relative z-0' : 'relative'}`}>
         <div className="flex items-center gap-3">
@@ -428,6 +446,15 @@ const Dashboard: React.FC = () => {
           >
             <TrendingUp className="w-5 h-5 group-hover:scale-110 transition-transform" strokeWidth={1.5} />
             <span className="text-[9px] uppercase tracking-wider font-mono">{t.dashboard.stats}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCalendar(true)}
+            className="flex flex-col items-center gap-1 text-zinc-500 hover:text-zinc-300 transition-colors group"
+            aria-label="View calendar"
+          >
+            <Calendar className="w-5 h-5 group-hover:scale-110 transition-transform" strokeWidth={1.5} />
+            <span className="text-[9px] uppercase tracking-wider font-mono">{t.calendar?.title || 'Calendar'}</span>
           </button>
           <button
             type="button"
@@ -976,7 +1003,7 @@ const Dashboard: React.FC = () => {
         />
 
         {/* FAB Flower Menu - Only visible on main dashboard, hidden when overlays are active */}
-        {!isAdding && !showSettings && !showInsights && !showFocusRoom && !showVoiceAssistant && (
+        {!isAdding && !showSettings && !showInsights && !showCalendar && !showFocusRoom && !showVoiceAssistant && (
           <div className="flex justify-center">
             <FloatingActionMenu
               onStartFocus={() => {

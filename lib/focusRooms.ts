@@ -46,7 +46,7 @@ export interface FocusRoom {
 
 export interface RoomMessage {
     type: 'join' | 'leave' | 'focus_update' | 'sync_request' | 'sync_response' | 'heartbeat'
-    | 'share_task' | 'task_response' | 'start_focus_all' | 'focus_started' | 'remove_task' | 'kick';
+    | 'share_task' | 'task_response' | 'start_focus_all' | 'focus_started' | 'remove_task' | 'kick' | 'session_breached';
     senderId: string;
     senderName: string;
     payload?: {
@@ -74,6 +74,7 @@ type RoomEventCallback = (room: FocusRoom | null, participants: Participant[]) =
 type ConnectionCallback = (status: 'connecting' | 'connected' | 'disconnected' | 'error', error?: string) => void;
 type TaskReceivedCallback = (task: SharedTask) => void;
 type FocusStartCallback = (startTime: number) => void;
+type SessionBreachedCallback = (participantName: string) => void;
 
 // ==================== ROOM CODE GENERATION ====================
 
@@ -118,6 +119,7 @@ class FocusRoomService {
     private connectionCallback: ConnectionCallback | null = null;
     private taskReceivedCallback: TaskReceivedCallback | null = null;
     private focusStartCallback: FocusStartCallback | null = null;
+    private sessionBreachedCallback: SessionBreachedCallback | null = null;
 
     private heartbeatInterval: number | null = null;
     private readonly HEARTBEAT_INTERVAL_MS = 5000;

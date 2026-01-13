@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye, Target } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
@@ -93,6 +93,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setNotificationsEnabled,
     screenDimmerEnabled,
     setScreenDimmerEnabled,
+    dailyFocusGoalMinutes,
+    setDailyFocusGoalMinutes,
   } = useStore();
 
   // PWA update detection
@@ -286,6 +288,44 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               <Globe size={18} strokeWidth={1.5} />
               <span className="text-sm font-medium">Nederlands</span>
             </button>
+          </div>
+        </div>
+
+        {/* Daily Focus Goal Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-500 dark:text-zinc-600">
+            {t.settings.dailyGoal}
+          </h3>
+          <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <Target size={20} strokeWidth={1.5} className="text-zinc-400 dark:text-zinc-500" />
+              <div className="flex-1">
+                <div className="text-sm font-medium text-zinc-900 dark:text-white">
+                  {t.settings.dailyGoalTitle}
+                </div>
+                <div className="text-xs text-zinc-500 dark:text-zinc-600 mt-0.5">
+                  {t.settings.dailyGoalDescription}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min="15"
+                max="240"
+                step="15"
+                value={dailyFocusGoalMinutes}
+                onChange={(e) => setDailyFocusGoalMinutes(Number(e.target.value))}
+                aria-label={t.settings.dailyGoalTitle}
+                className="flex-1 h-2 bg-zinc-200 dark:bg-zinc-800 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-zinc-900 dark:[&::-webkit-slider-thumb]:bg-zinc-100 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-zinc-900 dark:[&::-moz-range-thumb]:bg-zinc-100 [&::-moz-range-thumb]:border-0"
+              />
+              <div className="text-lg font-mono font-medium text-zinc-900 dark:text-white min-w-[60px] text-right">
+                {dailyFocusGoalMinutes}{t.common.minutes}
+              </div>
+            </div>
+            <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-600 text-center">
+              {Math.floor(dailyFocusGoalMinutes / 60)}h {dailyFocusGoalMinutes % 60}m {t.settings.perDay}
+            </div>
           </div>
         </div>
 

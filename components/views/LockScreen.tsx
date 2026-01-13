@@ -198,7 +198,7 @@ const LockScreen: React.FC = () => {
       const tracks = backgroundMusic.getTracks();
       if (tracks.length > 0) {
         const trackToPlay = selectedTrackId || tracks[0].id;
-        backgroundMusic.play(trackToPlay, musicVolume).catch(() => {});
+        backgroundMusic.play(trackToPlay, musicVolume).catch(() => { });
         setIsPlaying(true);
         if (!selectedTrackId) setSelectedTrackId(trackToPlay);
       }
@@ -207,7 +207,7 @@ const LockScreen: React.FC = () => {
     // Cleanup: fade out music when session ends
     return () => {
       if (musicEnabled) {
-        backgroundMusic.fadeOut(1000).catch(() => {});
+        backgroundMusic.fadeOut(1000).catch(() => { });
       }
     };
   }, [musicEnabled]);
@@ -247,7 +247,7 @@ const LockScreen: React.FC = () => {
     } else {
       const trackToPlay = selectedTrackId || tracks[0]?.id;
       if (trackToPlay) {
-        backgroundMusic.play(trackToPlay, musicVolume).catch(() => {});
+        backgroundMusic.play(trackToPlay, musicVolume).catch(() => { });
         setIsPlaying(true);
       }
     }
@@ -257,7 +257,7 @@ const LockScreen: React.FC = () => {
   const changeTrack = (trackId: string) => {
     setSelectedTrackId(trackId);
     if (musicEnabled) {
-      backgroundMusic.play(trackId, musicVolume).catch(() => {});
+      backgroundMusic.play(trackId, musicVolume).catch(() => { });
       setIsPlaying(true);
     }
   };
@@ -689,7 +689,7 @@ const LockScreen: React.FC = () => {
                             const prevTrack = tracks[prevIndex];
                             if (prevTrack) {
                               setSelectedTrackId(prevTrack.id);
-                              backgroundMusic.play(prevTrack.id, musicVolume).catch(() => {});
+                              backgroundMusic.play(prevTrack.id, musicVolume).catch(() => { });
                               setIsPlaying(true);
                             }
                           }
@@ -731,7 +731,7 @@ const LockScreen: React.FC = () => {
                           const nextTrack = tracks[nextIndex];
                           if (nextTrack) {
                             setSelectedTrackId(nextTrack.id);
-                            backgroundMusic.play(nextTrack.id, musicVolume).catch(() => {});
+                            backgroundMusic.play(nextTrack.id, musicVolume).catch(() => { });
                             setIsPlaying(true);
                           }
                         }}
@@ -747,8 +747,8 @@ const LockScreen: React.FC = () => {
                       <button
                         onClick={() => setIsRepeat(!isRepeat)}
                         className={`w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95 ${isRepeat
-                            ? 'text-blue-400 bg-blue-500/20'
-                            : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+                          ? 'text-blue-400 bg-blue-500/20'
+                          : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
                           }`}
                         aria-label={isRepeat ? 'Repeat on' : 'Repeat off'}
                         title={isRepeat ? 'Repeat: On' : 'Repeat: Off'}
