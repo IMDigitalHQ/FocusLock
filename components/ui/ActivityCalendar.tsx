@@ -198,7 +198,7 @@ interface DayCellProps {
   dayNumber: number;
 }
 
-const DayCell = ({ dayData, dayNumber }: DayCellProps) => {
+const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
   const { t } = useLocale();
   const [showTooltip, setShowTooltip] = useState(false);
 
