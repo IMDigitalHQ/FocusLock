@@ -145,14 +145,11 @@ class BackgroundMusicService {
   async play(trackId: string, volume: number = 50): Promise<void> {
     const track = this.tracks.find((t) => t.id === trackId);
     if (!track) {
-      console.warn(`Track not found: ${trackId}. Available tracks:`, this.tracks.map(t => t.id));
       return;
     }
 
     // Stop current playback if any
     this.stop();
-
-    console.log(`Playing track: ${track.name} (${track.url}) at volume ${volume}%`);
 
     try {
       this.audio = new Audio(track.url);
@@ -163,22 +160,18 @@ class BackgroundMusicService {
 
       // Handle playback errors gracefully
       this.audio.addEventListener('error', (e) => {
-        console.error('Audio playback error for track:', track.name, track.url, e);
         const target = e.target as HTMLAudioElement;
         if (target?.error) {
-          console.error('Error code:', target.error.code, 'Message:', target.error.message);
         }
         this.currentTrack = null;
       });
 
       // Log when playback starts successfully
       this.audio.addEventListener('playing', () => {
-        console.log(`Successfully playing: ${track.name}`);
       });
 
       await this.audio.play();
     } catch (error) {
-      console.error('Failed to play audio:', track.name, error);
       this.currentTrack = null;
     }
   }
@@ -284,3 +277,4 @@ class BackgroundMusicService {
 
 // Export singleton instance
 export const backgroundMusic = new BackgroundMusicService();
+

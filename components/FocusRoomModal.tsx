@@ -548,3 +548,4 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         </AnimatePresence>
     );
 };
+

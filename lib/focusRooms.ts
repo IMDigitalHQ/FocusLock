@@ -138,7 +138,6 @@ class FocusRoomService {
         try {
             localStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
-            console.warn('[FocusRoom] Could not save room state:', e);
         }
     }
 
@@ -157,7 +156,6 @@ class FocusRoomService {
                 return JSON.parse(stored);
             }
         } catch (e) {
-            console.warn('[FocusRoom] Could not read room state:', e);
         }
         return null;
     }
@@ -168,9 +166,6 @@ class FocusRoomService {
     async tryReconnect(): Promise<boolean> {
         const stored = this.getStoredRoomState();
         if (!stored) return false;
-
-        console.log('[FocusRoom] Attempting to reconnect to room:', stored.roomCode);
-
         try {
             if (stored.isHost) {
                 // Recreate room as host
@@ -181,7 +176,6 @@ class FocusRoomService {
             }
             return true;
         } catch (e) {
-            console.warn('[FocusRoom] Reconnect failed:', e);
             this.clearRoomState();
             return false;
         }
@@ -223,8 +217,6 @@ class FocusRoomService {
             });
 
             this.peer.on('open', (id) => {
-                console.log('[FocusRoom] Host peer opened:', id);
-
                 this.isHost = true;
                 this.localParticipant = {
                     id: uuidv4(),
@@ -257,13 +249,11 @@ class FocusRoomService {
             });
 
             this.peer.on('error', (err) => {
-                console.error('[FocusRoom] Peer error:', err);
                 this.connectionCallback?.('error', err.message);
                 reject(err);
             });
 
             this.peer.on('disconnected', () => {
-                console.log('[FocusRoom] Peer disconnected');
                 this.connectionCallback?.('disconnected');
             });
         });
@@ -283,8 +273,6 @@ class FocusRoomService {
             });
 
             this.peer.on('open', (id) => {
-                console.log('[FocusRoom] Guest peer opened:', id);
-
                 this.isHost = false;
                 this.localParticipant = {
                     id: uuidv4(),
@@ -302,7 +290,6 @@ class FocusRoomService {
                 const conn = this.peer!.connect(hostPeerId, { reliable: true });
 
                 conn.on('open', () => {
-                    console.log('[FocusRoom] Connected to host');
                     this.connections.set(hostPeerId, conn);
 
                     // Send join message
@@ -327,13 +314,11 @@ class FocusRoomService {
                 });
 
                 conn.on('close', () => {
-                    console.log('[FocusRoom] Connection to host closed');
                     this.connections.delete(hostPeerId);
                     this.connectionCallback?.('disconnected');
                 });
 
                 conn.on('error', (err) => {
-                    console.error('[FocusRoom] Connection error:', err);
                     this.connectionCallback?.('error', 'Kan niet verbinden met room. Controleer de code.');
                     reject(new Error('Room not found'));
                 });
@@ -359,7 +344,6 @@ class FocusRoomService {
             });
 
             this.peer.on('error', (err) => {
-                console.error('[FocusRoom] Peer error:', err);
                 this.connectionCallback?.('error', err.message);
                 reject(err);
             });
@@ -575,7 +559,6 @@ class FocusRoomService {
      */
     kickParticipant(participantId: string): boolean {
         if (!this.currentRoom || !this.localParticipant || !this.isHost) {
-            console.warn('[FocusRoom] Only host can kick participants');
             return false;
         }
 
@@ -621,7 +604,6 @@ class FocusRoomService {
 
         // Only the assignee can add subtasks to their tasks
         if (parentTask.assignedTo !== this.localParticipant.id) {
-            console.warn('[FocusRoom] Only the assignee can add subtasks');
             return null;
         }
 
@@ -707,7 +689,6 @@ class FocusRoomService {
      */
     startFocusAll(): void {
         if (!this.currentRoom || !this.localParticipant || !this.isHost) {
-            console.warn('[FocusRoom] Only host can start focus for all');
             return;
         }
 
@@ -732,8 +713,6 @@ class FocusRoomService {
         if (!this.peer) return;
 
         this.peer.on('connection', (conn) => {
-            console.log('[FocusRoom] New connection from:', conn.peer);
-
             conn.on('open', () => {
                 this.connections.set(conn.peer, conn);
             });
@@ -743,7 +722,6 @@ class FocusRoomService {
             });
 
             conn.on('close', () => {
-                console.log('[FocusRoom] Connection closed:', conn.peer);
                 this.connections.delete(conn.peer);
                 // Remove participant
                 if (this.currentRoom) {
@@ -758,8 +736,6 @@ class FocusRoomService {
     }
 
     private handleMessage(msg: RoomMessage, conn: DataConnection): void {
-        console.log('[FocusRoom] Received message:', msg.type, msg);
-
         switch (msg.type) {
             case 'join':
                 this.handleJoin(msg, conn);
@@ -914,8 +890,6 @@ class FocusRoomService {
 
         // Check if I'm the one being kicked
         if (msg.payload.kickedParticipantId === this.localParticipant.id) {
-            console.log('[FocusRoom] You have been removed from the room by the host');
-
             // Clear room state (similar to leaving but without broadcasting)
             this.clearRoomState();
             this.cleanup();
@@ -994,9 +968,6 @@ class FocusRoomService {
 
     private handleStartFocusAll(msg: RoomMessage): void {
         if (!msg.payload?.startTime) return;
-
-        console.log('[FocusRoom] Received start_focus_all from host');
-
         // Trigger the focus start callback (this will start the focus session)
         this.focusStartCallback?.(msg.payload.startTime);
     }
@@ -1005,7 +976,6 @@ class FocusRoomService {
         try {
             conn.send(msg);
         } catch (err) {
-            console.error('[FocusRoom] Failed to send message:', err);
         }
     }
 
@@ -1097,3 +1067,4 @@ class FocusRoomService {
 
 // Export singleton instance
 export const focusRoomService = new FocusRoomService();
+

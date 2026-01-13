@@ -26,13 +26,11 @@ export function monitorVisibility(
 
     // Skip breach detection if PiP window is open (legitimate focus loss)
     if (getIsPiPActive()) {
-      console.log('[Integrity] Visibility change ignored - PiP window active');
       return;
     }
 
     // Trigger breach if in LOCKED mode and tab/app is hidden
     if (document.hidden && currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Tab/app hidden or backgrounded');
       onBreach();
     }
   };
@@ -56,12 +54,10 @@ export function monitorFocus(
 
     // Skip breach detection if PiP window is open (legitimate focus loss)
     if (getIsPiPActive()) {
-      console.log('[Integrity] Blur event ignored - PiP window active');
       return;
     }
 
     if (currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Window blur detected - user switched to another app/tab');
       onBreach();
     }
   };
@@ -85,12 +81,10 @@ export function monitorPageHide(
 
     // Skip breach detection if PiP window is open
     if (getIsPiPActive()) {
-      console.log('[Integrity] Page hide ignored - PiP window active');
       return;
     }
 
     if (currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Page hidden - app backgrounded or tab closed');
       onBreach();
     }
   };
@@ -138,7 +132,6 @@ export function monitorDevTools(onDetected: () => void): () => void {
 
     if ((widthThreshold || heightThreshold) && !devtoolsOpen) {
       devtoolsOpen = true;
-      console.warn('[Integrity] Developer tools detected');
       onDetected();
     } else if (!widthThreshold && !heightThreshold) {
       devtoolsOpen = false;
@@ -170,41 +163,35 @@ export function monitorKeyboard(
     // Prevent: Cmd/Ctrl + W (close tab)
     if (isCmdOrCtrl && e.key === 'w') {
       e.preventDefault();
-      console.warn('[Integrity] Attempted to close tab');
       onSuspiciousActivity();
     }
 
     // Prevent: Cmd/Ctrl + Q (quit app)
     if (isCmdOrCtrl && e.key === 'q') {
       e.preventDefault();
-      console.warn('[Integrity] Attempted to quit');
       onSuspiciousActivity();
     }
 
     // Prevent: Cmd/Ctrl + R (reload)
     if (isCmdOrCtrl && e.key === 'r') {
       e.preventDefault();
-      console.warn('[Integrity] Attempted to reload');
       onSuspiciousActivity();
     }
 
     // Prevent: F5 (reload)
     if (e.key === 'F5') {
       e.preventDefault();
-      console.warn('[Integrity] Attempted to reload');
       onSuspiciousActivity();
     }
 
     // Prevent: Alt + F4 (close window on Windows)
     if (e.altKey && e.key === 'F4') {
       e.preventDefault();
-      console.warn('[Integrity] Attempted to close window');
       onSuspiciousActivity();
     }
 
     // Prevent: Cmd + Tab / Alt + Tab (switch apps) - can't prevent but can detect
     if ((e.metaKey && e.key === 'Tab') || (e.altKey && e.key === 'Tab')) {
-      console.warn('[Integrity] App switching detected');
       // Don't prevent, but log for awareness
     }
   };
@@ -246,7 +233,6 @@ export function monitorFullscreen(
 
     // Skip breach detection if PiP window is open (legitimate fullscreen change)
     if (getIsPiPActive()) {
-      console.log('[Integrity] Fullscreen change ignored - PiP window active');
       wasInLockMode = false; // clear latch so it won't trip after PiP
       return;
     }
@@ -259,7 +245,6 @@ export function monitorFullscreen(
     // If we exit fullscreen while LOCKED mode is still active, it's a breach
     // (legitimate exit happens via unmount cleanup AFTER mode change)
     if (wasInLockMode && !isInFullscreen && currentMode === AppMode.LOCKED) {
-      console.warn('[Integrity] Focus breach: Fullscreen exited during lock');
       onBreach();
       wasInLockMode = false;
     }
@@ -301,3 +286,4 @@ export function initializeIntegrityMonitoring(
     cleanupFunctions.forEach(cleanup => cleanup());
   };
 }
+

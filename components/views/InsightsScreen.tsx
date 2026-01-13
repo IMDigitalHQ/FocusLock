@@ -177,31 +177,41 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       {(streaks.currentDailyStreak > 0 || streaks.currentCleanStreak > 0 || streaks.longestDailyStreak > 0) && (
         <div className="mb-8">
           <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.streaks.currentStreak}</h2>
-          <StreakDisplay
-            dailyStreak={streaks.currentDailyStreak}
-            cleanStreak={streaks.currentCleanStreak}
-            variant="full"
-            showLabels={false}
-          />
+          <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
+            <StreakDisplay
+              dailyStreak={streaks.currentDailyStreak}
+              cleanStreak={streaks.currentCleanStreak}
+              variant="full"
+              showLabels={true}
+            />
+          </div>
 
           {/* Longest Streaks */}
           {(streaks.longestDailyStreak > streaks.currentDailyStreak || streaks.longestCleanStreak > streaks.currentCleanStreak) && (
-            <div className="mt-4 p-4 bg-zinc-900/30 border border-zinc-800/50 rounded-2xl">
-              <div className="text-xs text-zinc-500 mb-2 uppercase tracking-wider">{t.streaks.longestDailyStreak}</div>
+            <div className="mt-3 bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
+              <div className="text-[10px] text-zinc-500 mb-3 uppercase tracking-widest font-mono">{t.streaks.longestDailyStreak}</div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs text-zinc-600">{t.streaks.dailyStreak}</div>
-                  <div className="text-2xl font-light tabular-nums text-orange-500/80">
-                    {streaks.longestDailyStreak}
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500/10">
+                    <div className="text-lg font-light tabular-nums text-orange-500">
+                      {streaks.longestDailyStreak}
+                    </div>
                   </div>
-                  <div className="text-xs text-zinc-600">{t.streaks.daysInARow}</div>
+                  <div>
+                    <div className="text-xs text-zinc-500">{t.streaks.dailyStreak}</div>
+                    <div className="text-xs text-zinc-600">{t.streaks.daysInARow}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-xs text-zinc-600">{t.streaks.cleanSessionStreak}</div>
-                  <div className="text-2xl font-light tabular-nums text-blue-500/80">
-                    {streaks.longestCleanStreak}
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500/10">
+                    <div className="text-lg font-light tabular-nums text-blue-500">
+                      {streaks.longestCleanStreak}
+                    </div>
                   </div>
-                  <div className="text-xs text-zinc-600">{t.streaks.sessionsInARow}</div>
+                  <div>
+                    <div className="text-xs text-zinc-500">{t.streaks.cleanSessionStreak}</div>
+                    <div className="text-xs text-zinc-600">{t.streaks.sessionsInARow}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -416,3 +426,4 @@ const StatCard: React.FC<{
 };
 
 export default InsightsScreen;
+

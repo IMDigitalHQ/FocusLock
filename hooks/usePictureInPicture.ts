@@ -114,7 +114,6 @@ export function usePictureInPicture(): PiPState {
     // Open PiP window
     const open = useCallback(async (contentElement: HTMLElement | null, onToggleSubtask?: (subtaskId: string) => void) => {
         if (!isSupported || !window.documentPictureInPicture) {
-            console.warn('[PiP] Document Picture-in-Picture not supported');
             return;
         }
 
@@ -294,7 +293,6 @@ export function usePictureInPicture(): PiPState {
             });
 
         } catch (error) {
-            console.error('[PiP] Failed to open Picture-in-Picture window:', error);
             cleanup();
         }
     }, [isSupported, close, cleanup]);
@@ -314,3 +312,4 @@ export function usePictureInPicture(): PiPState {
         updateContent,
     };
 }
+

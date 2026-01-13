@@ -40,7 +40,6 @@ const checkPendingUpdate = (): void => {
   try {
     const pendingUpdate = localStorage.getItem('pending-update-reload');
     if (pendingUpdate === 'true') {
-      console.log('[Update] Applying deferred update reload');
       localStorage.removeItem('pending-update-reload');
       // Small delay to allow cleanup to complete
       setTimeout(() => {
@@ -48,7 +47,6 @@ const checkPendingUpdate = (): void => {
       }, 500);
     }
   } catch (error) {
-    console.error('[Update] Error checking pending update:', error);
   }
 };
 
@@ -146,12 +144,10 @@ export const useStore = create<AppState>()(
       notifyIfEnabled: async (options: NotificationOptions) => {
         const { notificationsEnabled } = get();
         if (!notificationsEnabled) {
-          console.log('[Notifications] Skipped (disabled in settings)');
           return false;
         }
 
         if (getNotificationPermission() !== 'granted') {
-          console.warn('[Notifications] Permission not granted; skipping');
           return false;
         }
 
@@ -178,6 +174,7 @@ export const useStore = create<AppState>()(
       musicVolume: 50,
       suggestedFocusDuration: null,
       pickupDetectionEnabled: false, // Disabled by default
+      pickupDetectionPermissionGranted: false, // Track if device motion permission was granted
       notificationsEnabled: false, // Disabled by default - user must grant permission
       screenDimmerEnabled: true, // Default: enabled when wake lock is on
 
@@ -221,7 +218,7 @@ export const useStore = create<AppState>()(
         set((state) => {
           const updatedTasks = [...state.tasks, newTask];
           // Persist to IndexedDB asynchronously
-          db.saveTask(newTask).catch(console.error);
+          db.saveTask(newTask).catch(() => {});
           return { tasks: updatedTasks };
         });
       },
@@ -230,7 +227,7 @@ export const useStore = create<AppState>()(
         set((state) => {
           const updatedTasks = state.tasks.filter((t) => t.id !== id);
           // Persist to IndexedDB asynchronously
-          db.deleteTask(id).catch(console.error);
+          db.deleteTask(id).catch(() => {});
           return { tasks: updatedTasks };
         });
       },
@@ -241,7 +238,7 @@ export const useStore = create<AppState>()(
             t.id === id ? { ...t, durationMinutes: newDuration } : t
           );
           // Persist to IndexedDB asynchronously
-          db.saveTasks(updatedTasks).catch(console.error);
+          db.saveTasks(updatedTasks).catch(() => {});
           return { tasks: updatedTasks };
         });
       },
@@ -263,7 +260,7 @@ export const useStore = create<AppState>()(
           });
 
           // Persist to IndexedDB asynchronously
-          db.saveTasks(updatedTasks).catch(console.error);
+          db.saveTasks(updatedTasks).catch(() => {});
 
           // Show notification
           const task = state.tasks.find(t => t.id === id);
@@ -272,7 +269,7 @@ export const useStore = create<AppState>()(
               title: 'Task Restored',
               body: `"${task.title}" is back in your active tasks`,
               tag: 'task-restore',
-            }).catch(console.error);
+            }).catch(() => {});
           }
 
           return { tasks: updatedTasks };
@@ -377,19 +374,19 @@ export const useStore = create<AppState>()(
           const breakMin = Math.floor(rewardMs / 60000);
           notify(
             NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, true)
-          ).catch(console.error);
+          ).catch(() => {});
           notify(
             NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)
-          ).catch(console.error);
+          ).catch(() => {});
 
           // Cleanup device features (wake lock, fullscreen) - with delay to ensure UI renders first
           setTimeout(() => {
-            cleanupDeviceAfterFocus().catch(console.error);
+            cleanupDeviceAfterFocus().catch(() => {});
           }, 100);
 
           // Persist to IndexedDB
-          db.saveTasks(updatedTasks).catch(console.error);
-          db.saveSessions(updatedSessions).catch(console.error);
+          db.saveTasks(updatedTasks).catch(() => {});
+          db.saveSessions(updatedSessions).catch(() => {});
           db.saveAppState({
             mode: newState.mode,
             currentSessionId: newState.currentSessionId,
@@ -397,7 +394,7 @@ export const useStore = create<AppState>()(
             lastFocusDuration: newState.lastFocusDuration,
             focusIntegrityLevel: newState.focusIntegrityLevel,
             consecutiveSuccesses: newState.consecutiveSuccesses,
-          }).catch(console.error);
+          }).catch(() => {});
 
           // Update focus room if in a room
           if (focusRoomService.isInRoom()) {
@@ -429,16 +426,16 @@ export const useStore = create<AppState>()(
             const durationMin = Math.floor(sessionDurationMs / 60000);
             notify(
               NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
-            ).catch(console.error);
+            ).catch(() => {});
 
             // Cleanup device features (wake lock, fullscreen) - with delay to ensure UI renders first
             setTimeout(() => {
-              cleanupDeviceAfterFocus().catch(console.error);
+              cleanupDeviceAfterFocus().catch(() => {});
             }, 100);
 
             // Persist to IndexedDB
-            db.saveTasks(updatedTasks).catch(console.error);
-            db.saveSessions(updatedSessions).catch(console.error);
+            db.saveTasks(updatedTasks).catch(() => {});
+            db.saveSessions(updatedSessions).catch(() => {});
             db.saveAppState({
               mode: newState.mode,
               currentSessionId: newState.currentSessionId,
@@ -446,7 +443,7 @@ export const useStore = create<AppState>()(
               lastFocusDuration: newState.lastFocusDuration,
               focusIntegrityLevel: newState.focusIntegrityLevel,
               consecutiveSuccesses: newState.consecutiveSuccesses,
-            }).catch(console.error);
+            }).catch(() => {});
 
             // Update focus room if in a room
             if (focusRoomService.isInRoom()) {
@@ -484,18 +481,18 @@ export const useStore = create<AppState>()(
             const durationMin = Math.floor(sessionDurationMs / 60000);
             notify(
               NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
-            ).catch(console.error);
+            ).catch(() => {});
 
             // Persist to IndexedDB
-            db.saveTasks(updatedTasks).catch(console.error);
-            db.saveSessions([...updatedSessions, newSession]).catch(console.error);
+            db.saveTasks(updatedTasks).catch(() => {});
+            db.saveSessions([...updatedSessions, newSession]).catch(() => {});
             db.saveAppState({
               mode: newState.mode,
               currentSessionId: newState.currentSessionId,
               lastFocusDuration: newState.lastFocusDuration,
               focusIntegrityLevel: newState.focusIntegrityLevel,
               consecutiveSuccesses: newState.consecutiveSuccesses,
-            }).catch(console.error);
+            }).catch(() => {});
 
             // Update focus room if in a room - still locked, new session started
             if (focusRoomService.isInRoom()) {
@@ -512,7 +509,6 @@ export const useStore = create<AppState>()(
         // Check if in cooldown period
         if (isInCooldown(state.cooldownEndTime)) {
           // Silently prevent starting - UI should handle this
-          console.warn('Cannot start focus session: in cooldown period');
           return;
         }
 
@@ -537,23 +533,23 @@ export const useStore = create<AppState>()(
           };
 
           // Setup device features for focus (pass wake lock preference)
-          setupDeviceForFocus(state.wakeLockEnabled).catch(console.error);
+          setupDeviceForFocus(state.wakeLockEnabled).catch(() => {});
 
           // Device Feedback - Session Start
           triggerHaptic(HAPTIC_PATTERNS.SESSION_START);
           if (firstTask) {
             get().notifyIfEnabled(
               NOTIFICATIONS.SESSION_START(firstTask.title)
-            ).catch(console.error);
+            ).catch(() => {});
           }
 
           // Persist to IndexedDB
-          db.saveSession(newSession).catch(console.error);
+          db.saveSession(newSession).catch(() => {});
           db.saveAppState({
             mode: newState.mode,
             currentSessionId: newState.currentSessionId,
             currentTaskId: newState.currentTaskId,
-          }).catch(console.error);
+          }).catch(() => {});
 
           // Update focus room if in a room
           if (focusRoomService.isInRoom()) {
@@ -571,14 +567,14 @@ export const useStore = create<AppState>()(
           // Device Feedback - Emergency Warning
           triggerHaptic(HAPTIC_PATTERNS.EMERGENCY_WARNING);
 
-          db.saveAppState({ mode: AppMode.EMERGENCY }).catch(console.error);
+          db.saveAppState({ mode: AppMode.EMERGENCY }).catch(() => {});
         }
       },
 
       cancelEmergency: () => {
         if (get().mode === AppMode.EMERGENCY) {
           set({ mode: AppMode.LOCKED });
-          db.saveAppState({ mode: AppMode.LOCKED }).catch(console.error);
+          db.saveAppState({ mode: AppMode.LOCKED }).catch(() => {});
         }
       },
 
@@ -629,13 +625,13 @@ export const useStore = create<AppState>()(
             cooldownEndTime,
             lastBreachTime: now,
             streaks: updatedStreaks,
-          }).catch(console.error);
+          }).catch(() => {});
 
           // Device Feedback - Breach Detected
           triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
           get().notifyIfEnabled(
             NOTIFICATIONS.BREACH_DETECTED()
-          ).catch(console.error);
+          ).catch(() => {});
         }
       },
 
@@ -682,11 +678,11 @@ export const useStore = create<AppState>()(
 
         // Cleanup device features - with delay to ensure UI renders first
         setTimeout(() => {
-          cleanupDeviceAfterFocus().catch(console.error);
+          cleanupDeviceAfterFocus().catch(() => {});
         }, 100);
 
         // Persist to IndexedDB
-        db.saveSessions(updatedSessions).catch(console.error);
+        db.saveSessions(updatedSessions).catch(() => {});
         db.saveAppState({
           mode: newState.mode,
           currentSessionId: newState.currentSessionId,
@@ -695,7 +691,7 @@ export const useStore = create<AppState>()(
           focusIntegrityLevel: newState.focusIntegrityLevel,
           consecutiveSuccesses: newState.consecutiveSuccesses,
           cooldownEndTime: newState.cooldownEndTime,
-        }).catch(console.error);
+        }).catch(() => {});
 
         // Check for pending updates
         checkPendingUpdate();
@@ -713,7 +709,7 @@ export const useStore = create<AppState>()(
             if (!isVisible) {
               get().notifyIfEnabled(
                 NOTIFICATIONS.BREAK_ENDING('1 minute')
-              ).catch(console.error);
+              ).catch(() => {});
             }
             triggerHaptic(HAPTIC_PATTERNS.BREAK_ENDING);
           }
@@ -724,7 +720,7 @@ export const useStore = create<AppState>()(
               // User is in the app - auto lock normally
               get().notifyIfEnabled(
                 NOTIFICATIONS.BREAK_ENDED()
-              ).catch(console.error);
+              ).catch(() => {});
               triggerHaptic(HAPTIC_PATTERNS.SESSION_START);
               startFocus();
             } else {
@@ -750,7 +746,7 @@ export const useStore = create<AppState>()(
               // Send critical notification
               get().notifyIfEnabled(
                 NOTIFICATIONS.BREACH_DETECTED()
-              ).catch(console.error);
+              ).catch(() => {});
               triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
 
               // Persist to IndexedDB
@@ -763,11 +759,11 @@ export const useStore = create<AppState>()(
                 cooldownEndTime: newCooldownEndTime,
                 lastBreachTime: now,
                 streaks: updatedStreaks,
-              }).catch(console.error);
+              }).catch(() => {});
 
               // Cleanup device features - with delay to ensure UI renders first
               setTimeout(() => {
-                cleanupDeviceAfterFocus().catch(console.error);
+                cleanupDeviceAfterFocus().catch(() => {});
               }, 100);
             }
           }
@@ -779,7 +775,7 @@ export const useStore = create<AppState>()(
         if (unlockEndTime) {
           const newTime = Math.max(Date.now(), unlockEndTime - ms);
           set({ unlockEndTime: newTime });
-          db.saveAppState({ unlockEndTime: newTime }).catch(console.error);
+          db.saveAppState({ unlockEndTime: newTime }).catch(() => {});
         }
       },
 
@@ -795,7 +791,7 @@ export const useStore = create<AppState>()(
 
         // Cleanup device features when exiting to dashboard - with delay to ensure UI renders first
         setTimeout(() => {
-          cleanupDeviceAfterFocus().catch(console.error);
+          cleanupDeviceAfterFocus().catch(() => {});
         }, 100);
 
         db.saveAppState({
@@ -803,7 +799,7 @@ export const useStore = create<AppState>()(
           currentSessionId: newState.currentSessionId,
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
-        }).catch(console.error);
+        }).catch(() => {});
 
         // Check for pending updates
         checkPendingUpdate();
@@ -893,16 +889,16 @@ export const useStore = create<AppState>()(
         const durationMin = Math.floor(sessionDurationMs / 60000);
         notify(
           NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
-        ).catch(console.error);
+        ).catch(() => {});
 
         // Cleanup device features (wake lock, fullscreen) - with small delay to ensure UI renders first
         setTimeout(() => {
-          cleanupDeviceAfterFocus().catch(console.error);
+          cleanupDeviceAfterFocus().catch(() => {});
         }, 100);
 
         // Persist to IndexedDB
-        db.saveTasks(updatedTasks).catch(console.error);
-        db.saveSessions(updatedSessions).catch(console.error);
+        db.saveTasks(updatedTasks).catch(() => {});
+        db.saveSessions(updatedSessions).catch(() => {});
         db.saveAppState({
           mode: newState.mode,
           currentSessionId: newState.currentSessionId,
@@ -911,7 +907,7 @@ export const useStore = create<AppState>()(
           lastFocusDuration: newState.lastFocusDuration,
           focusIntegrityLevel: newState.focusIntegrityLevel,
           consecutiveSuccesses: newState.consecutiveSuccesses,
-        }).catch(console.error);
+        }).catch(() => {});
 
         // Check for pending updates
         checkPendingUpdate();
@@ -951,7 +947,7 @@ export const useStore = create<AppState>()(
             }));
           }
 
-        }).catch(console.error);
+        }).catch(() => {});
 
         // If the app loads and the state is LOCKED or EMERGENCY, it means the user
         // killed the app (closed tab/swipe away) instead of using the proper exit.
@@ -978,7 +974,7 @@ export const useStore = create<AppState>()(
           triggerHaptic(HAPTIC_PATTERNS.BREACH_DETECTED);
           get().notifyIfEnabled(
             NOTIFICATIONS.BREACH_DETECTED()
-          ).catch(console.error);
+          ).catch(() => {});
 
           db.saveAppState({
             mode: AppMode.BREACHED,
@@ -987,7 +983,7 @@ export const useStore = create<AppState>()(
             cooldownEndTime,
             lastBreachTime: Date.now(),
             streaks: updatedStreaks,
-          }).catch(console.error);
+          }).catch(() => {});
         }
       },
 
@@ -1006,7 +1002,7 @@ export const useStore = create<AppState>()(
           currentSessionId: newState.currentSessionId,
           currentTaskId: newState.currentTaskId,
           unlockEndTime: newState.unlockEndTime,
-        }).catch(console.error);
+        }).catch(() => {});
 
         // Check for pending updates
         checkPendingUpdate();
@@ -1035,7 +1031,7 @@ export const useStore = create<AppState>()(
         db.saveAppState({
           focusIntegrityLevel: newIntegrityLevel,
           consecutiveSuccesses: newIntegrityLevel < state.focusIntegrityLevel ? 0 : newConsecutiveSuccesses,
-        }).catch(console.error);
+        }).catch(() => {});
       },
 
       recordInterruptedSession: () => {
@@ -1054,7 +1050,7 @@ export const useStore = create<AppState>()(
           focusIntegrityLevel: newIntegrityLevel,
           consecutiveSuccesses: 0,
           cooldownEndTime,
-        }).catch(console.error);
+        }).catch(() => {});
       },
 
       checkCooldownStatus: () => {
@@ -1080,6 +1076,10 @@ export const useStore = create<AppState>()(
 
       setPickupDetectionEnabled: (enabled) => {
         set({ pickupDetectionEnabled: enabled });
+      },
+
+      setPickupDetectionPermissionGranted: (granted) => {
+        set({ pickupDetectionPermissionGranted: granted });
       },
 
       setNotificationsEnabled: (enabled) => {
@@ -1126,7 +1126,7 @@ export const useStore = create<AppState>()(
         set({ tasks: updatedTasks });
 
         // Persist to IndexedDB
-        db.saveTasks(updatedTasks).catch(console.error);
+        db.saveTasks(updatedTasks).catch(() => {});
       },
 
       deleteSubtask: (subtaskId) => {
@@ -1152,8 +1152,8 @@ export const useStore = create<AppState>()(
         set({ tasks: updatedTasks });
 
         // Persist to IndexedDB
-        db.saveTasks(updatedTasks).catch(console.error);
-        db.deleteTask(subtaskId).catch(console.error);
+        db.saveTasks(updatedTasks).catch(() => {});
+        db.deleteTask(subtaskId).catch(() => {});
       },
 
       setActiveSubtask: (subtaskId) => {
@@ -1189,7 +1189,7 @@ export const useStore = create<AppState>()(
         });
 
         // Persist to IndexedDB
-        db.saveTasks(updatedTasks).catch(console.error);
+        db.saveTasks(updatedTasks).catch(() => {});
 
         // Device feedback
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
@@ -1223,14 +1223,14 @@ export const useStore = create<AppState>()(
               );
 
               set({ tasks: finalTasks });
-              db.saveTasks(finalTasks).catch(console.error);
+              db.saveTasks(finalTasks).catch(() => {});
 
               // Show notification
               get().notifyIfEnabled({
                 title: 'Task Complete!',
                 body: `All subtasks finished for "${parentTask.title}"`,
                 tag: 'task-auto-complete',
-              }).catch(console.error);
+              }).catch(() => {});
 
               // Enhanced haptic feedback for task completion
               triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
@@ -1242,7 +1242,7 @@ export const useStore = create<AppState>()(
         set({ tasks: updatedTasks });
 
         // Persist to IndexedDB
-        db.saveTasks(updatedTasks).catch(console.error);
+        db.saveTasks(updatedTasks).catch(() => {});
 
         // Device feedback - subtle haptic for checkbox toggle
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
@@ -1255,7 +1255,6 @@ export const useStore = create<AppState>()(
 
         // Can only switch tasks during LOCKED mode
         if (state.mode !== AppMode.LOCKED) {
-          console.warn('[Store] Cannot switch task: not in LOCKED mode');
           return;
         }
 
@@ -1263,14 +1262,11 @@ export const useStore = create<AppState>()(
 
         // Validate new task exists, is not completed, and is not a subtask
         if (!newTask || newTask.completedAt || newTask.isSubtask) {
-          console.warn('[Store] Cannot switch to invalid, completed, or subtask');
           return;
         }
 
         // Update currentTaskId - the timer keeps running!
         set({ currentTaskId: newTaskId });
-
-        console.log('[Store] Task switched to:', newTask.title);
 
         // Provide haptic feedback
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
@@ -1280,10 +1276,10 @@ export const useStore = create<AppState>()(
           title: 'Task Switched',
           body: `Now focusing on: ${newTask.title}`,
           tag: 'task-switch',
-        }).catch(console.error);
+        }).catch(() => {});
 
         // Persist to IndexedDB
-        db.saveAppState({ currentTaskId: newTaskId }).catch(console.error);
+        db.saveAppState({ currentTaskId: newTaskId }).catch(() => {});
       },
 
       // --- Focus Patterns Actions ---
@@ -1443,8 +1439,6 @@ export const useStore = create<AppState>()(
               sessionCoachShown: true,
             },
           });
-
-          console.log('[FocusCoach] Showing message:', result.message, 'Rule:', result.ruleId);
         }
       },
 

@@ -207,3 +207,4 @@ export function getStrictnessColor(level: number): string {
 
   return colors[Math.max(0, Math.min(3, level))] || 'zinc';
 }
+

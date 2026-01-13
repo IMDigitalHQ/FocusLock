@@ -1,7 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, useMotionValue, useTransform, PanInfo } from 'framer-motion';
+import React, { useRef, useState, useCallback } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useLocale } from '../../hooks/useLocale';
 
 interface SliderButtonProps {
   onComplete: () => void;
@@ -16,90 +14,146 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
   className = "",
   disabled = false
 }) => {
-  const { t } = useLocale();
-  const [isCompleted, setIsCompleted] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const x = useMotionValue(0);
-  const [maxDrag, setMaxDrag] = useState(0);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const startXRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
 
-  // Calculate max drag distance on mount and resize
-  useEffect(() => {
-    const updateMaxDrag = () => {
-      if (containerRef.current) {
-        const containerWidth = containerRef.current.offsetWidth;
-        const sliderWidth = 64; // w-16 = 64px
-        setMaxDrag(containerWidth - sliderWidth - 8); // -8 for padding
-      }
-    };
+  const handleStart = useCallback((clientX: number) => {
+    if (disabled || !sliderRef.current) return;
+    setIsDragging(true);
+    startXRef.current = clientX - dragX;
+  }, [disabled, dragX]);
 
-    updateMaxDrag();
-    window.addEventListener('resize', updateMaxDrag);
-    return () => window.removeEventListener('resize', updateMaxDrag);
-  }, []);
+  const handleMove = useCallback((clientX: number) => {
+    if (!isDragging || !containerRef.current || !sliderRef.current) return;
 
-  // Transform x position to opacity for label
-  const labelOpacity = useTransform(x, [0, maxDrag * 0.5], [1, 0]);
-  const progressWidth = useTransform(x, [0, maxDrag], ['0%', '100%']);
-
-  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (disabled) {
-      x.set(0);
-      return;
+    // Cancel any pending animation frame
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
     }
 
-    // Get current x position from motion value
-    const currentX = x.get();
+    // Schedule update on next frame for smooth 60fps animation
+    rafRef.current = requestAnimationFrame(() => {
+      const maxDrag = containerRef.current!.offsetWidth - 64 - 8;
+      const newX = Math.max(0, Math.min(clientX - startXRef.current, maxDrag));
+      setDragX(newX);
+    });
+  }, [isDragging]);
 
-    // If dragged past 90% threshold, complete the action
-    if (currentX >= maxDrag * 0.9) {
-      setIsCompleted(true);
-      x.set(maxDrag);
+  const handleEnd = useCallback(() => {
+    if (!isDragging || !containerRef.current) return;
+
+    // Cancel any pending animation frame
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    setIsDragging(false);
+
+    const maxDrag = containerRef.current.offsetWidth - 64 - 8;
+
+    if (dragX >= maxDrag * 0.9) {
+      // Complete
+      setDragX(maxDrag);
       setTimeout(() => {
         onComplete();
       }, 200);
     } else {
       // Snap back
-      x.set(0);
+      setDragX(0);
     }
+  }, [isDragging, dragX, onComplete]);
+
+  // Mouse events
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    handleStart(e.clientX);
   };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    handleMove(e.clientX);
+  }, [handleMove]);
+
+  const handleMouseUp = useCallback(() => {
+    handleEnd();
+  }, [handleEnd]);
+
+  // Touch events
+  const handleTouchStart = (e: React.TouchEvent) => {
+    handleStart(e.touches[0].clientX);
+  };
+
+  const handleTouchMove = useCallback((e: TouchEvent) => {
+    handleMove(e.touches[0].clientX);
+  }, [handleMove]);
+
+  const handleTouchEnd = useCallback(() => {
+    handleEnd();
+  }, [handleEnd]);
+
+  // Add/remove global event listeners when dragging
+  React.useEffect(() => {
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener('touchmove', handleTouchMove);
+      document.addEventListener('touchend', handleTouchEnd);
+
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+        document.removeEventListener('touchmove', handleTouchMove);
+        document.removeEventListener('touchend', handleTouchEnd);
+      };
+    }
+  }, [isDragging, handleMouseMove, handleMouseUp, handleTouchMove, handleTouchEnd]);
+
+  const maxDrag = containerRef.current ? containerRef.current.offsetWidth - 64 - 8 : 300;
+  const progressPercent = (dragX / maxDrag) * 100;
+  const labelOpacity = Math.max(0, 1 - (dragX / (maxDrag * 0.5)));
 
   return (
     <div
       ref={containerRef}
-      className={`relative select-none touch-none h-16 ${className}`}
+      className={`relative h-16 select-none ${className}`}
     >
       {/* Background container */}
       <div className="relative w-full h-full bg-zinc-900 rounded-2xl border border-zinc-800 overflow-hidden flex items-center justify-center">
 
         {/* Progress fill */}
-        <motion.div
-          className="absolute left-0 top-0 bottom-0 bg-zinc-700/30 z-0"
-          style={{ width: progressWidth }}
+        <div
+          className="absolute left-0 top-0 bottom-0 bg-zinc-700/30 z-0 pointer-events-none transition-all"
+          style={{ width: `${Math.min(progressPercent, 100)}%` }}
         />
 
         {/* Label */}
-        <motion.div
-          className="z-10 text-zinc-300 font-medium tracking-wide pointer-events-none px-20 text-center"
+        <div
+          className="z-10 text-zinc-300 font-medium tracking-wide pointer-events-none select-none transition-opacity"
           style={{ opacity: labelOpacity }}
         >
           {label}
-        </motion.div>
+        </div>
 
         {/* Draggable slider */}
-        <motion.div
-          drag="x"
-          dragConstraints={{ left: 0, right: maxDrag }}
-          dragElastic={0}
-          dragMomentum={false}
-          onDragEnd={handleDragEnd}
-          style={{ x }}
-          className={`absolute left-1 z-20 w-16 h-14 bg-zinc-100 rounded-xl flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg ${
-            disabled ? 'opacity-50 cursor-not-allowed' : ''
-          }`}
+        <div
+          ref={sliderRef}
+          onMouseDown={handleMouseDown}
+          onTouchStart={handleTouchStart}
+          className={`absolute left-1 z-20 w-16 h-14 bg-zinc-100 rounded-xl flex items-center justify-center shadow-lg select-none transition-transform ${
+            disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
+          } ${!isDragging ? 'transition-all duration-300 ease-out' : ''}`}
+          style={{
+            transform: `translateX(${dragX}px)`,
+          }}
         >
-          <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
-        </motion.div>
+          <ChevronRight className="w-6 h-6 text-zinc-900 pointer-events-none" strokeWidth={2.5} />
+        </div>
       </div>
     </div>
   );
 };
+

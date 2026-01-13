@@ -44,7 +44,6 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
 
   const handleRequestNotifications = async () => {
     if (!('Notification' in window)) {
-      console.warn('[Notifications] Not supported');
       setNotificationPermission('denied');
       return;
     }
@@ -71,11 +70,9 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
             icon: '/android-chrome-192x192.png',
           });
         } catch (error) {
-          console.error('Failed to show notification:', error);
         }
       }
     } catch (error) {
-      console.error('Failed to request notification permission:', error);
       setNotificationPermission(Notification.permission);
     }
   };
@@ -314,3 +311,4 @@ function StepIndicator({ active }: { active: boolean }) {
     />
   );
 }
+

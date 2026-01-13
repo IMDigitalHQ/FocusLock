@@ -49,20 +49,15 @@ class IndexedDBService {
 
       request.onerror = () => {
         const error = request.error;
-        console.error('Failed to open IndexedDB:', error);
-
         // If version error, delete the database and retry
         if (error && error.name === 'VersionError') {
-          console.warn('Version conflict detected. Deleting and recreating database...');
           const deleteRequest = indexedDB.deleteDatabase(DB_NAME);
           deleteRequest.onsuccess = () => {
-            console.log('Database deleted. Retrying initialization...');
             // Reset promise and retry
             this.initPromise = null;
             this.init().then(resolve).catch(reject);
           };
           deleteRequest.onerror = () => {
-            console.error('Failed to delete database:', deleteRequest.error);
             reject(deleteRequest.error);
           };
         } else {
@@ -292,3 +287,4 @@ class IndexedDBService {
 
 // Export singleton instance
 export const db = new IndexedDBService();
+

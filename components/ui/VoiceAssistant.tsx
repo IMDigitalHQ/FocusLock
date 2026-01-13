@@ -87,7 +87,6 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
         setParsedTask(null);
       }
     } catch (err) {
-      console.error('[VoiceAssistant] Parse error:', err);
     }
   }, []);
 
@@ -107,7 +106,6 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
       recognition.lang = 'nl-NL'; // Always use Dutch
 
       recognition.onstart = () => {
-        console.log('[VoiceAssistant] Listening started');
         setMode('listening');
         setError('');
       };
@@ -121,7 +119,6 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-        console.error('[VoiceAssistant] Speech error:', event.error);
         if (event.error === 'no-speech') {
           // Don't show error for no speech - user might still be about to speak
           return;
@@ -135,7 +132,6 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
       };
 
       recognition.onend = () => {
-        console.log('[VoiceAssistant] Listening ended');
         if (mode === 'listening') {
           setMode('idle');
         }
@@ -145,7 +141,6 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
       recognition.start();
 
     } catch (err) {
-      console.error('[VoiceAssistant] Failed to start:', err);
       setError('Kon spraakherkenning niet starten');
       setMode('idle');
     }
@@ -357,3 +352,4 @@ export function VoiceAssistant({ onTaskCreated, onClose, isOpen }: VoiceAssistan
     </AnimatePresence>
   );
 }
+

@@ -92,11 +92,7 @@ class AIEngine {
   private async _doInitialize(): Promise<void> {
     try {
       this.updateState({ isLoading: true, error: null });
-
-      console.log('[AIEngine] Initializing local AI models...');
-
       // Load Whisper for speech transcription
-      console.log('[AIEngine] Loading Whisper model...');
       this.whisperPipeline = await (pipeline as any)(
         'automatic-speech-recognition',
         MODELS.WHISPER,
@@ -105,24 +101,17 @@ class AIEngine {
           progress_callback: (progress: any) => {
             if (progress.status === 'downloading') {
               const percent = Math.round((progress.loaded / progress.total) * 100);
-              console.log(`[AIEngine] Downloading Whisper: ${percent}%`);
             }
           },
         }
       ) as Pipeline;
 
       this.updateState({ whisperLoaded: true });
-      console.log('[AIEngine] Whisper model loaded successfully');
-
       // Load NLP tokenizer for task understanding
-      console.log('[AIEngine] Loading NLP model...');
       this.nlpTokenizer = await AutoTokenizer.from_pretrained(MODELS.NLP);
 
       this.updateState({ nlpLoaded: true, isLoading: false });
-      console.log('[AIEngine] All AI models loaded successfully');
-
     } catch (error) {
-      console.error('[AIEngine] Failed to initialize:', error);
       this.updateState({
         isLoading: false,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -147,8 +136,6 @@ class AIEngine {
     const startTime = performance.now();
 
     try {
-      console.log('[AIEngine] Transcribing audio...');
-
       // Convert blob to ArrayBuffer
       const arrayBuffer = await audioBlob.arrayBuffer();
 
@@ -161,7 +148,6 @@ class AIEngine {
 
       // Resample to 16kHz if needed
       if (audioBuffer.sampleRate !== 16000) {
-        console.log('[AIEngine] Resampling from', audioBuffer.sampleRate, 'to 16000 Hz');
         const ratio = audioBuffer.sampleRate / 16000;
         const newLength = Math.floor(audioData.length / ratio);
         const resampled = new Float32Array(newLength);
@@ -172,13 +158,6 @@ class AIEngine {
 
         audioData = resampled;
       }
-
-      console.log('[AIEngine] Audio prepared:', {
-        sampleRate: 16000,
-        length: audioData.length,
-        duration: audioData.length / 16000,
-      });
-
       // Whisper expects Float32Array audio data
       const result = await this.whisperPipeline(audioData, {
         language: language === 'nl' ? 'dutch' : 'english',
@@ -190,9 +169,6 @@ class AIEngine {
       await audioContext.close();
 
       const processingTime = performance.now() - startTime;
-
-      console.log('[AIEngine] Transcription complete:', result);
-
       return {
         text: result.text?.trim() || '',
         confidence: 0.95, // Whisper is generally very accurate
@@ -200,7 +176,6 @@ class AIEngine {
         processingTime,
       };
     } catch (error) {
-      console.error('[AIEngine] Transcription failed:', error);
       throw error;
     }
   }
@@ -213,9 +188,6 @@ class AIEngine {
     recentTasks?: string[];
     userPreferences?: any;
   }): Promise<TaskUnderstanding> {
-
-    console.log('[AIEngine] Parsing task with AI:', transcript);
-
     // Normalize input
     const text = transcript.toLowerCase().trim();
 
@@ -241,13 +213,9 @@ class AIEngine {
 
       // Layer 4: Validation and confidence scoring
       const validated = this.validateAndScore(enhanced, text);
-
-      console.log('[AIEngine] Parsed task:', validated);
-
       return validated;
 
     } catch (error) {
-      console.error('[AIEngine] Task parsing failed:', error);
       return {
         action: 'unknown',
         confidence: 0,
@@ -840,5 +808,5 @@ export const aiEngine = new AIEngine();
 // Don't auto-initialize - only initialize when explicitly requested
 // This prevents blocking on model downloads in development
 if (typeof window !== 'undefined') {
-  console.log('[AIEngine] AI engine ready. Call initializeAI() to load models.');
 }
+

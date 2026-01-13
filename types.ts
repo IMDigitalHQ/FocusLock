@@ -73,6 +73,7 @@ export interface AppState {
   musicVolume: number; // 0-100
   suggestedFocusDuration: number | null; // Minutes, calculated dynamically
   pickupDetectionEnabled: boolean; // Phone pickup detection during focus
+  pickupDetectionPermissionGranted: boolean; // Track if device motion permission was granted
   notificationsEnabled: boolean; // Push notifications for focus sessions
   screenDimmerEnabled: boolean; // Screen dimmer for lock screen (saves battery)
 
@@ -112,6 +113,7 @@ export interface AppState {
   setMusicEnabled: (enabled: boolean) => void;
   setMusicVolume: (volume: number) => void;
   setPickupDetectionEnabled: (enabled: boolean) => void;
+  setPickupDetectionPermissionGranted: (granted: boolean) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
   setScreenDimmerEnabled: (enabled: boolean) => void;
 

@@ -60,7 +60,6 @@ export function storeCurrentVersion(): void {
     localStorage.setItem('app-version', APP_VERSION);
     localStorage.setItem('app-version-timestamp', Date.now().toString());
   } catch (error) {
-    console.error('Failed to store version:', error);
   }
 }
 
@@ -71,7 +70,6 @@ export function getStoredVersion(): string | null {
   try {
     return localStorage.getItem('app-version');
   } catch (error) {
-    console.error('Failed to get stored version:', error);
     return null;
   }
 }
@@ -102,9 +100,9 @@ export function clearVersionCache(): void {
     localStorage.removeItem('app-version');
     localStorage.removeItem('app-version-timestamp');
   } catch (error) {
-    console.error('Failed to clear version cache:', error);
   }
 }
 
 // Global declaration for build time injection
 declare const __BUILD_TIME__: string;
+

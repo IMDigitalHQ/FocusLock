@@ -456,6 +456,8 @@ export const nl: Translation = {
     tasksDone: 'Taken Gedaan',
     avgSession: 'Gem. Sessie',
     bestFocusHours: 'Beste Focusuren',
+    bestTime: 'Beste tijd',
+    needMoreData: 'Meer gevarieerde sessietijden nodig',
     focusHeatmap: 'Focus Heatmap',
     thisPeriod: 'Deze Periode',
     today: 'Vandaag',
@@ -530,4 +532,5 @@ export const nl: Translation = {
     kick: 'Verwijder uit room',
   },
 };
+
 

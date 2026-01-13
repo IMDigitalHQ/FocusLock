@@ -29,8 +29,6 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
         const isNewPickup = pickupCount > lastPickupCountRef.current;
 
         if (isNewPickup) {
-            console.log('[PickupReminder] New pickup detected, pickupCount:', pickupCount, 'previous:', lastPickupCountRef.current);
-
             // Update the ref BEFORE triggering the show
             lastPickupCountRef.current = pickupCount;
 
@@ -46,7 +44,6 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
 
             // Auto-dismiss after 4 seconds
             const timer = setTimeout(() => {
-                console.log('[PickupReminder] Auto-dismissing after timeout');
                 setShow(false);
                 onDismiss?.();
             }, 4000);
@@ -60,12 +57,8 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
         if (visible && !show && lastPickupCountRef.current === 0) {
             setShow(true);
             showStartTimeRef.current = Date.now();
-
-            console.log('[PickupReminder] Showing reminder via visible prop');
-
             // Auto-dismiss after 4 seconds
             const timer = setTimeout(() => {
-                console.log('[PickupReminder] Auto-dismissing after timeout');
                 setShow(false);
                 onDismiss?.();
             }, 4000);
@@ -79,7 +72,6 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
         if (show && isFlat) {
             const timeSinceShow = Date.now() - showStartTimeRef.current;
             if (timeSinceShow >= MIN_DISPLAY_TIME_MS) {
-                console.log('[PickupReminder] Dismissing because phone is flat');
                 setShow(false);
                 onDismiss?.();
             }
@@ -152,3 +144,4 @@ export const PickupReminder: React.FC<PickupReminderProps> = ({ visible, pickupC
 };
 
 export default PickupReminder;
+

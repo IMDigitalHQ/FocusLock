@@ -27,8 +27,6 @@ export class AudioRecorder {
    */
   async initialize(): Promise<void> {
     try {
-      console.log('[AudioRecorder] Requesting microphone access...');
-
       // Request microphone with optimal settings for speech
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -39,9 +37,6 @@ export class AudioRecorder {
           sampleRate: 16000, // Whisper works best with 16kHz
         },
       });
-
-      console.log('[AudioRecorder] Microphone access granted');
-
       // Setup audio context for volume monitoring
       this.audioContext = new AudioContext({ sampleRate: 16000 });
       const source = this.audioContext.createMediaStreamSource(this.stream);
@@ -64,9 +59,6 @@ export class AudioRecorder {
           break;
         }
       }
-
-      console.log('[AudioRecorder] Using MIME type:', selectedMimeType);
-
       this.mediaRecorder = new MediaRecorder(this.stream, {
         mimeType: selectedMimeType,
       });
@@ -78,7 +70,6 @@ export class AudioRecorder {
       };
 
     } catch (error) {
-      console.error('[AudioRecorder] Failed to initialize:', error);
       throw error;
     }
   }
@@ -92,11 +83,8 @@ export class AudioRecorder {
     }
 
     if (this.mediaRecorder.state === 'recording') {
-      console.warn('[AudioRecorder] Already recording');
       return;
     }
-
-    console.log('[AudioRecorder] Starting recording...');
     this.audioChunks = [];
     this.mediaRecorder.start();
     this.options.onStateChange?.('recording');
@@ -116,16 +104,11 @@ export class AudioRecorder {
       }
 
       if (this.mediaRecorder.state === 'inactive') {
-        console.warn('[AudioRecorder] Not recording');
         resolve(new Blob([]));
         return;
       }
-
-      console.log('[AudioRecorder] Stopping recording...');
-
       this.mediaRecorder.onstop = () => {
         const audioBlob = new Blob(this.audioChunks, { type: this.mediaRecorder!.mimeType });
-        console.log('[AudioRecorder] Recording stopped, blob size:', audioBlob.size, 'bytes');
         this.options.onStateChange?.('processing');
         resolve(audioBlob);
       };
@@ -197,8 +180,6 @@ export class AudioRecorder {
    * Cleanup resources
    */
   dispose(): void {
-    console.log('[AudioRecorder] Disposing...');
-
     this.stopAudioLevelMonitoring();
 
     if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
@@ -235,19 +216,11 @@ export async function convertAudioForWhisper(blob: Blob): Promise<Float32Array> 
 
     // Decode audio data
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-
-    console.log('[AudioRecorder] Audio decoded:', {
-      duration: audioBuffer.duration,
-      sampleRate: audioBuffer.sampleRate,
-      channels: audioBuffer.numberOfChannels,
-    });
-
     // Get mono channel data
     const channelData = audioBuffer.getChannelData(0);
 
     // Resample to 16kHz if needed
     if (audioBuffer.sampleRate !== 16000) {
-      console.log('[AudioRecorder] Resampling from', audioBuffer.sampleRate, 'to 16000 Hz');
       // Simple resampling (for production, use a proper resampler)
       const ratio = audioBuffer.sampleRate / 16000;
       const newLength = Math.floor(channelData.length / ratio);
@@ -277,3 +250,4 @@ export async function convertAudioForWhisper(blob: Blob): Promise<Float32Array> 
 export function createAudioRecorder(callbacks?: AudioRecorderOptions): AudioRecorder {
   return new AudioRecorder(callbacks);
 }
+

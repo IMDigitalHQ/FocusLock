@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../../store';
 import { Task } from '../../types';
@@ -65,6 +65,7 @@ const LockScreen: React.FC = () => {
   const handlePickup = useCallback((count: number) => {
     setShowPickupReminder(true);
   }, []);
+  // Always call the hook to maintain consistent hook ordering
   const deviceMotion = useDeviceMotion(pickupDetectionEnabled, handlePickup);
 
   // Thought Dump
@@ -84,10 +85,14 @@ const LockScreen: React.FC = () => {
   // Check if the active task has subtasks
   const hasSubtasks = activeTask?.subtasks && activeTask.subtasks.length > 0;
 
-  // Get all subtasks for the active task
-  const subtasks = hasSubtasks
-    ? activeTask.subtasks.map(id => tasks.find(t => t.id === id)).filter((t): t is Task => t !== undefined)
-    : [];
+  // Get all subtasks for the active task (memoized to prevent infinite loops)
+  // Use JSON.stringify to create a stable dependency on subtask IDs
+  const subtaskIds = activeTask?.subtasks ? JSON.stringify(activeTask.subtasks) : '[]';
+  const subtasks = useMemo(() => {
+    if (!hasSubtasks || !activeTask?.subtasks) return [];
+    return activeTask.subtasks.map(id => tasks.find(t => t.id === id)).filter((t): t is Task => t !== undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSubtasks, subtaskIds, tasks]);
 
 
   useEffect(() => {
@@ -154,17 +159,34 @@ const LockScreen: React.FC = () => {
   useEffect(() => {
     const wasOpen = prevPipOpenRef.current;
     if (wasOpen && !pip.isOpen && currentSession) {
-      requestFullscreen().catch(err => console.warn('[LockScreen] Fullscreen re-request after PiP close failed:', err));
+      requestFullscreen().catch(err => {
+      });
     }
     prevPipOpenRef.current = pip.isOpen;
   }, [pip.isOpen, currentSession]);
 
   // Auto-request fullscreen when LockScreen mounts
   useEffect(() => {
-    // Request fullscreen when entering lock screen
+    // Attempt fullscreen immediately (may fail if not in user gesture context)
     requestFullscreen().catch(err => {
-      console.warn('[LockScreen] Fullscreen denied:', err);
     });
+
+    // Fallback: Request fullscreen on first user interaction
+    const handleUserInteraction = async () => {
+      const success = await requestFullscreen();
+      if (success) {
+        document.removeEventListener('click', handleUserInteraction);
+        document.removeEventListener('touch', handleUserInteraction);
+      }
+    };
+
+    document.addEventListener('click', handleUserInteraction, { once: true });
+    document.addEventListener('touchstart', handleUserInteraction, { once: true });
+
+    return () => {
+      document.removeEventListener('click', handleUserInteraction);
+      document.removeEventListener('touchstart', handleUserInteraction);
+    };
 
     // Note: Do NOT exit fullscreen on unmount - this causes black screen flicker
     // Fullscreen cleanup is handled by cleanupDeviceAfterFocus() in store actions with proper delay
@@ -176,7 +198,7 @@ const LockScreen: React.FC = () => {
       const tracks = backgroundMusic.getTracks();
       if (tracks.length > 0) {
         const trackToPlay = selectedTrackId || tracks[0].id;
-        backgroundMusic.play(trackToPlay, musicVolume).catch(console.error);
+        backgroundMusic.play(trackToPlay, musicVolume).catch(() => {});
         setIsPlaying(true);
         if (!selectedTrackId) setSelectedTrackId(trackToPlay);
       }
@@ -185,7 +207,7 @@ const LockScreen: React.FC = () => {
     // Cleanup: fade out music when session ends
     return () => {
       if (musicEnabled) {
-        backgroundMusic.fadeOut(1000).catch(console.error);
+        backgroundMusic.fadeOut(1000).catch(() => {});
       }
     };
   }, [musicEnabled]);
@@ -225,7 +247,7 @@ const LockScreen: React.FC = () => {
     } else {
       const trackToPlay = selectedTrackId || tracks[0]?.id;
       if (trackToPlay) {
-        backgroundMusic.play(trackToPlay, musicVolume).catch(console.error);
+        backgroundMusic.play(trackToPlay, musicVolume).catch(() => {});
         setIsPlaying(true);
       }
     }
@@ -235,7 +257,7 @@ const LockScreen: React.FC = () => {
   const changeTrack = (trackId: string) => {
     setSelectedTrackId(trackId);
     if (musicEnabled) {
-      backgroundMusic.play(trackId, musicVolume).catch(console.error);
+      backgroundMusic.play(trackId, musicVolume).catch(() => {});
       setIsPlaying(true);
     }
   };
@@ -249,62 +271,6 @@ const LockScreen: React.FC = () => {
     }
   };
 
-  // If no tasks available, auto-exit to dashboard after showing message briefly
-  useEffect(() => {
-    if (!activeTask) {
-      const timer = setTimeout(() => {
-        exitToDashboard();
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [activeTask, exitToDashboard]);
-
-  if (!activeTask) {
-    return (
-      <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative isolate bg-zinc-950 text-zinc-50">
-        {/* Ambient Background */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-800/20 via-zinc-950/80 to-zinc-950 pointer-events-none" />
-
-        {/* Header */}
-        <div className="pt-4 z-10 flex justify-center">
-          <div className="flex items-center gap-2 text-zinc-600 text-xs uppercase tracking-widest font-mono">
-            <span className="w-2 h-2 rounded-full bg-zinc-700" />
-            {t.lockScreen.sessionStatus}
-          </div>
-        </div>
-
-        {/* Center */}
-        <div className="flex-1 flex flex-col justify-center items-center z-10 text-center">
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            className="mb-6 relative"
-          >
-            <div className="absolute inset-0 bg-zinc-800/20 blur-xl rounded-full" />
-            <Layers size={48} className="text-zinc-500 relative z-10" strokeWidth={1} />
-          </motion.div>
-
-          <h2 className="text-3xl font-light text-zinc-100 mb-3 tracking-tight">{t.lockScreen.allTasksComplete}</h2>
-          <p className="text-zinc-500 text-sm max-w-[260px] leading-relaxed font-light">
-            {t.lockScreen.allTasksCompleteMessage}
-          </p>
-        </div>
-
-        {/* Auto-exit message */}
-        <div className="z-10 w-full pb-4 flex justify-center">
-          <motion.div
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-            className="text-xs text-zinc-700 uppercase tracking-widest font-mono"
-          >
-            {t.lockScreen.redirecting}
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
-
   // Time formatting
   const formatTime = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -315,7 +281,7 @@ const LockScreen: React.FC = () => {
 
   // --- Logic Constants (based on strictness level) ---
   const THRESHOLD_MS = strictnessConfig.minFocusMinutes * 60 * 1000;
-  const taskDurationMs = activeTask.durationMinutes * 60 * 1000;
+  const taskDurationMs = activeTask ? activeTask.durationMinutes * 60 * 1000 : 0;
 
   // Determine if this is a "Short Task" (No reward possible by design intent)
   const isShortTask = taskDurationMs < THRESHOLD_MS;
@@ -383,10 +349,12 @@ const LockScreen: React.FC = () => {
     }
 
     let lastInteractionTime = Date.now();
+    let isDimmedLocal = false; // Local state to avoid reading from React state
     const THROTTLE_MS = 5000; // Only reset timer every 5 seconds max (unless dimmed)
 
     // Start the dimmer timeout immediately when entering lock screen
     dimmerTimeoutRef.current = window.setTimeout(() => {
+      isDimmedLocal = true;
       setIsDimmed(true);
     }, DIMMER_TIMEOUT_MS);
 
@@ -397,27 +365,30 @@ const LockScreen: React.FC = () => {
 
       // Always wake from dim immediately
       // Otherwise throttle timer resets to avoid constant resets from mousemove
-      setIsDimmed(prev => {
-        const wasDimmed = prev;
+      if (isDimmedLocal || timeSinceLastInteraction > THROTTLE_MS) {
+        lastInteractionTime = now;
 
-        if (wasDimmed || timeSinceLastInteraction > THROTTLE_MS) {
-          lastInteractionTime = now;
-
-          // Clear and restart timeout
-          if (dimmerTimeoutRef.current) {
-            window.clearTimeout(dimmerTimeoutRef.current);
-          }
-          dimmerTimeoutRef.current = window.setTimeout(() => {
-            setIsDimmed(true);
-          }, DIMMER_TIMEOUT_MS);
+        // Wake from dimmed state
+        if (isDimmedLocal) {
+          isDimmedLocal = false;
+          setIsDimmed(false);
         }
 
-        return false; // Always un-dim on interaction
-      });
+        // Clear and restart timeout
+        if (dimmerTimeoutRef.current) {
+          window.clearTimeout(dimmerTimeoutRef.current);
+        }
+        dimmerTimeoutRef.current = window.setTimeout(() => {
+          isDimmedLocal = true;
+          setIsDimmed(true);
+        }, DIMMER_TIMEOUT_MS);
+      }
     };
 
     // Add event listeners for user interaction
-    const events = ['touchstart', 'touchmove', 'click', 'mousemove', 'keydown'];
+    // Note: Avoid 'mousemove' as it can interfere with drag interactions (SliderButton)
+    // Use 'mousedown' instead to detect user activity without blocking drag
+    const events = ['touchstart', 'touchmove', 'click', 'mousedown', 'keydown'];
     events.forEach(event => {
       document.addEventListener(event, handleInteraction, { passive: true });
     });
@@ -433,6 +404,62 @@ const LockScreen: React.FC = () => {
       });
     };
   }, [shouldDim, wakeLockEnabled, screenDimmerEnabled]);
+
+  // If no tasks available, auto-exit to dashboard after showing message briefly
+  useEffect(() => {
+    if (!activeTask) {
+      const timer = setTimeout(() => {
+        exitToDashboard();
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTask, exitToDashboard]);
+
+  if (!activeTask) {
+    return (
+      <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative isolate bg-zinc-950 text-zinc-50">
+        {/* Ambient Background */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-800/20 via-zinc-950/80 to-zinc-950 pointer-events-none" />
+
+        {/* Header */}
+        <div className="pt-4 z-10 flex justify-center">
+          <div className="flex items-center gap-2 text-zinc-600 text-xs uppercase tracking-widest font-mono">
+            <span className="w-2 h-2 rounded-full bg-zinc-700" />
+            {t.lockScreen.sessionStatus}
+          </div>
+        </div>
+
+        {/* Center */}
+        <div className="flex-1 flex flex-col justify-center items-center z-10 text-center">
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.5 }}
+            className="mb-6 relative"
+          >
+            <div className="absolute inset-0 bg-zinc-800/20 blur-xl rounded-full" />
+            <Layers size={48} className="text-zinc-500 relative z-10" strokeWidth={1} />
+          </motion.div>
+
+          <h2 className="text-3xl font-light text-zinc-100 mb-3 tracking-tight">{t.lockScreen.allTasksComplete}</h2>
+          <p className="text-zinc-500 text-sm max-w-[260px] leading-relaxed font-light">
+            {t.lockScreen.allTasksCompleteMessage}
+          </p>
+        </div>
+
+        {/* Auto-exit message */}
+        <div className="z-10 w-full pb-4 flex justify-center">
+          <motion.div
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="text-xs text-zinc-700 uppercase tracking-widest font-mono"
+          >
+            {t.lockScreen.redirecting}
+          </motion.div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -662,7 +689,7 @@ const LockScreen: React.FC = () => {
                             const prevTrack = tracks[prevIndex];
                             if (prevTrack) {
                               setSelectedTrackId(prevTrack.id);
-                              backgroundMusic.play(prevTrack.id, musicVolume).catch(console.error);
+                              backgroundMusic.play(prevTrack.id, musicVolume).catch(() => {});
                               setIsPlaying(true);
                             }
                           }
@@ -704,7 +731,7 @@ const LockScreen: React.FC = () => {
                           const nextTrack = tracks[nextIndex];
                           if (nextTrack) {
                             setSelectedTrackId(nextTrack.id);
-                            backgroundMusic.play(nextTrack.id, musicVolume).catch(console.error);
+                            backgroundMusic.play(nextTrack.id, musicVolume).catch(() => {});
                             setIsPlaying(true);
                           }
                         }}
@@ -971,13 +998,17 @@ const LockScreen: React.FC = () => {
                 : t.lockScreen.finishEarly
           }
           onComplete={() => {
-            // If finishing early (before task duration), force exit to dashboard
-            if (!passedTaskDuration) {
-              finishEarlyAndExit(activeTask.id);
-            } else {
-              // Normal completion
-              completeTask(activeTask.id);
-            }
+            // Defer state change to next event loop to prevent "fewer hooks" error
+            // This ensures React finishes the current render before unmounting the component
+            setTimeout(() => {
+              // If finishing early (before task duration), force exit to dashboard
+              if (!passedTaskDuration) {
+                finishEarlyAndExit(activeTask.id);
+              } else {
+                // Normal completion
+                completeTask(activeTask.id);
+              }
+            }, 0);
           }}
           disabled={!allSubtasksCompleted}
           className={passedTaskDuration ? "shadow-2xl shadow-zinc-900 border-zinc-700" : "opacity-80"}

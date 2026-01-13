@@ -455,6 +455,8 @@ export const en = {
     tasksDone: 'Tasks Done',
     avgSession: 'Avg Session',
     bestFocusHours: 'Best Focus Hours',
+    bestTime: 'Best time',
+    needMoreData: 'Need more varied session times',
     focusHeatmap: 'Focus Heatmap',
     thisPeriod: 'This Period',
     today: 'Today',
@@ -541,3 +543,4 @@ type DeepStringify<T> = {
 };
 
 export type Translation = DeepStringify<typeof en>;
+

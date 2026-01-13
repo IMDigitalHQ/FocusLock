@@ -46,7 +46,6 @@ class LocalLLMService {
         if (this.initPromise) return this.initPromise;
 
         if (!this.isSupported()) {
-            console.warn('[LocalLLM] WebGPU not supported in this browser');
             return;
         }
 
@@ -56,8 +55,6 @@ class LocalLLMService {
 
     private async loadModel(): Promise<void> {
         try {
-            console.log('[LocalLLM] Loading model:', MODEL_ID);
-
             this.engine = await CreateMLCEngine(MODEL_ID, {
                 initProgressCallback: (progress) => {
                     const percent = Math.round(progress.progress * 100);
@@ -66,14 +63,9 @@ class LocalLLMService {
                     if (this.loadingCallback) {
                         this.loadingCallback(percent, status);
                     }
-
-                    console.log(`[LocalLLM] Loading: ${percent}% - ${status}`);
                 },
             });
-
-            console.log('[LocalLLM] Model loaded successfully');
         } catch (error) {
-            console.error('[LocalLLM] Failed to load model:', error);
             this.engine = null;
             this.initPromise = null;
             throw error;
@@ -88,7 +80,6 @@ class LocalLLMService {
      */
     async generate(systemPrompt: string, userPrompt: string): Promise<string | null> {
         if (!this.engine) {
-            console.warn('[LocalLLM] Engine not ready, cannot generate');
             return null;
         }
 
@@ -108,7 +99,6 @@ class LocalLLMService {
             const text = response.choices[0]?.message?.content || null;
             return text ? this.sanitize(text) : null;
         } catch (error) {
-            console.error('[LocalLLM] Generation failed:', error);
             return null;
         }
     }
@@ -144,9 +134,9 @@ class LocalLLMService {
             await this.engine.unload();
             this.engine = null;
             this.initPromise = null;
-            console.log('[LocalLLM] Model unloaded');
         }
     }
 }
 
 export const localLLM = new LocalLLMService();
+

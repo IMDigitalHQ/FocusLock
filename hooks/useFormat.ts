@@ -50,3 +50,4 @@ export function formatRelativeTime(timestamp: number): string {
 export function padNumber(num: number, length: number = 2): string {
   return num.toString().padStart(length, '0');
 }
+

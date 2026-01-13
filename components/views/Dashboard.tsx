@@ -120,13 +120,11 @@ const Dashboard: React.FC = () => {
 
     // Listen for sync focus start from host
     focusRoomService.onFocusStart(() => {
-      console.log('[Dashboard] Received sync focus start from host');
       startFocus();
     });
 
     // Listen for shared tasks - only add to local list if assigned to me
     focusRoomService.onTaskReceived((task) => {
-      console.log('[Dashboard] Received shared task:', task);
       const localParticipant = focusRoomService.getLocalParticipant();
       if (task.assignedTo === localParticipant?.id) {
         // This task is for me - add to my local task list

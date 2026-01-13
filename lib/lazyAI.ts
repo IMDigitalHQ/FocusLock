@@ -62,7 +62,6 @@ export async function loadAIEngine(onProgress?: ProgressCallback): Promise<any> 
 
     return aiEngine;
   } catch (error) {
-    console.error('[LazyAI] Failed to load AI Engine:', error);
     throw new Error('Failed to load AI features. Please try again.');
   }
 }
@@ -106,7 +105,6 @@ export async function loadLocalLLM(onProgress?: ProgressCallback): Promise<any> 
 
     return localLLM;
   } catch (error) {
-    console.error('[LazyAI] Failed to load Local LLM:', error);
     throw new Error('Failed to load AI coach. Please try again.');
   }
 }
@@ -153,6 +151,5 @@ export async function unloadAI(): Promise<void> {
     await localLLMInstance.unload();
     localLLMInstance = null;
   }
-
-  console.log('[LazyAI] AI features unloaded');
 }
+

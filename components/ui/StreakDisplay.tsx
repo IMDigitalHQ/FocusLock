@@ -68,44 +68,45 @@ export function StreakDisplay({
   return (
     <div className="grid grid-cols-2 gap-4">
       {/* Daily Streak Card */}
-      <div className="p-4 border rounded-2xl bg-zinc-900/50 border-zinc-800">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-orange-500/10">
-            <Flame className="w-5 h-5 text-orange-500" />
-          </div>
-          <div className="flex-1">
-            <div className="text-sm text-zinc-500">
-              {t.streaks.dailyStreak}
-            </div>
-            <div className="text-2xl font-light tabular-nums text-zinc-50">
-              {dailyStreak}
-            </div>
-          </div>
+      <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center w-12 h-12 rounded-full bg-orange-500/10">
+          <Flame className="w-6 h-6 text-orange-500" />
         </div>
-        <div className="text-xs text-zinc-600">
-          {dailyStreak > 0 ? t.streaks.daysInARow : t.streaks.startYourStreak}
+        <div className="flex-1">
+          <div className="text-xs text-zinc-500 mb-1">
+            {t.streaks.dailyStreak}
+          </div>
+          <div className="text-3xl font-light tabular-nums text-zinc-50">
+            {dailyStreak}
+          </div>
+          {showLabels && (
+            <div className="text-xs text-zinc-600 mt-0.5">
+              {dailyStreak > 0 ? t.streaks.daysInARow : t.streaks.startYourStreak}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Clean Session Streak Card */}
-      <div className="p-4 border rounded-2xl bg-zinc-900/50 border-zinc-800">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-500/10">
-            <Zap className="w-5 h-5 text-blue-500" />
-          </div>
-          <div className="flex-1">
-            <div className="text-sm text-zinc-500">
-              {t.streaks.cleanSessionStreak}
-            </div>
-            <div className="text-2xl font-light tabular-nums text-zinc-50">
-              {cleanStreak}
-            </div>
-          </div>
+      <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-500/10">
+          <Zap className="w-6 h-6 text-blue-500" />
         </div>
-        <div className="text-xs text-zinc-600">
-          {cleanStreak > 0 ? t.streaks.sessionsInARow : t.streaks.buildMomentum}
+        <div className="flex-1">
+          <div className="text-xs text-zinc-500 mb-1">
+            {t.streaks.cleanSessionStreak}
+          </div>
+          <div className="text-3xl font-light tabular-nums text-zinc-50">
+            {cleanStreak}
+          </div>
+          {showLabels && (
+            <div className="text-xs text-zinc-600 mt-0.5">
+              {cleanStreak > 0 ? t.streaks.sessionsInARow : t.streaks.buildMomentum}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
+

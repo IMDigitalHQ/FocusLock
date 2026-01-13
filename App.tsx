@@ -28,7 +28,6 @@ const GlobalEvents: React.FC = () => {
             () => useStore.getState().mode,
             breachSession,
             () => {
-                console.warn('[App] Suspicious activity detected');
                 // Could add additional warning UI here
             }
         );

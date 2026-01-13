@@ -154,3 +154,4 @@ export const ThoughtDumpInput: React.FC<ThoughtDumpInputProps> = ({ isOpen, onCl
         </AnimatePresence>
     );
 };
+

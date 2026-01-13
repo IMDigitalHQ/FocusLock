@@ -23,9 +23,6 @@ export async function testMicrophone(): Promise<{
     // Get audio devices
     const devices = await navigator.mediaDevices.enumerateDevices();
     const audioInputs = devices.filter(device => device.kind === 'audioinput');
-
-    console.log('[AudioTest] Audio input devices:', audioInputs);
-
     if (audioInputs.length === 0) {
       return {
         success: false,
@@ -42,9 +39,6 @@ export async function testMicrophone(): Promise<{
         autoGainControl: true,
       },
     });
-
-    console.log('[AudioTest] Audio stream obtained:', stream);
-
     // Test audio level
     const audioContext = new AudioContext();
     const source = audioContext.createMediaStreamSource(stream);
@@ -67,9 +61,6 @@ export async function testMicrophone(): Promise<{
         const volume = dataArray.reduce((a, b) => a + b, 0) / bufferLength;
         maxVolume = Math.max(maxVolume, volume);
         samplesCount++;
-
-        console.log('[AudioTest] Volume sample:', volume, 'max:', maxVolume);
-
         if (samplesCount >= sampleDuration / sampleInterval) {
           clearInterval(interval);
           resolve();
@@ -80,9 +71,6 @@ export async function testMicrophone(): Promise<{
     // Clean up
     stream.getTracks().forEach(track => track.stop());
     await audioContext.close();
-
-    console.log('[AudioTest] Max volume detected:', maxVolume);
-
     if (maxVolume < 5) {
       return {
         success: false,
@@ -97,8 +85,6 @@ export async function testMicrophone(): Promise<{
     };
 
   } catch (error) {
-    console.error('[AudioTest] Microphone test failed:', error);
-
     if (error instanceof DOMException) {
       if (error.name === 'NotAllowedError') {
         return {
@@ -188,17 +174,6 @@ export async function runDiagnostics(): Promise<{
     browserName = 'Edge';
     browserVersion = ua.match(/Edge\/([0-9.]+)/)?.[1] || 'Unknown';
   }
-
-  console.log('[Diagnostics] Complete report:', {
-    microphone: micTest,
-    speechRecognition: speechTest,
-    browser: {
-      name: browserName,
-      version: browserVersion,
-      isSecureContext: window.isSecureContext,
-    },
-  });
-
   return {
     microphone: micTest,
     speechRecognition: speechTest,
@@ -209,3 +184,4 @@ export async function runDiagnostics(): Promise<{
     },
   };
 }
+

@@ -42,7 +42,6 @@ export function initSpeechRecognition(): SpeechRecognition | null {
   const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    console.warn('Speech Recognition API not supported in this browser');
     return null;
   }
 
@@ -260,7 +259,6 @@ export async function parseVoiceCommandAI(
       reasoning: understanding.reasoning,
     };
   } catch (error) {
-    console.error('[VoiceAssistant] AI parsing failed, falling back to legacy parser:', error);
     // Fallback to legacy regex-based parser
     return parseVoiceCommandLegacy(transcript);
   }
@@ -485,3 +483,4 @@ export function cancelSpeech(): void {
     window.speechSynthesis.cancel();
   }
 }
+

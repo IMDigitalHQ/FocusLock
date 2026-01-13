@@ -76,7 +76,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         setSubmitStatus('error');
       }
     } catch (error) {
-      console.error('Failed to submit bug report:', error);
       setSubmitStatus('error');
     } finally {
       setIsSubmitting(false);
@@ -89,6 +88,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setMusicEnabled,
     pickupDetectionEnabled,
     setPickupDetectionEnabled,
+    setPickupDetectionPermissionGranted,
     notificationsEnabled,
     setNotificationsEnabled,
     screenDimmerEnabled,
@@ -113,8 +113,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   // Handle enabling pickup detection (with permission request for iOS)
   const handlePickupToggle = async () => {
     if (pickupDetectionEnabled) {
-      // Just disable
+      // Disable and reset permission status
       setPickupDetectionEnabled(false);
+      setPickupDetectionPermissionGranted(false);
       return;
     }
 
@@ -125,6 +126,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
       const granted = await deviceMotion.requestPermission();
       if (granted) {
         setPickupDetectionEnabled(true);
+      } else {
       }
     } else if (deviceMotion.hasPermission === true || deviceMotion.hasPermission === null) {
       // Android or permission already granted
@@ -164,13 +166,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               icon: '/android-chrome-192x192.png',
             });
           } catch (error) {
-            console.error('Failed to show notification:', error);
           }
         } else if (permission === 'denied') {
           setNotificationsEnabled(false);
         }
       } catch (error) {
-        console.error('Failed to request notification permission:', error);
         setNotificationPermissionStatus(Notification.permission);
       }
     }
@@ -641,3 +641,4 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     </div>
   );
 };
+

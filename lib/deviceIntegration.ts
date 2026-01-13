@@ -16,22 +16,18 @@ let wakeLock: WakeLockSentinel | null = null;
 
 export async function requestWakeLock(): Promise<boolean> {
   if (!('wakeLock' in navigator)) {
-    console.warn('[WakeLock] Not supported on this device');
     return false;
   }
 
   try {
     wakeLock = await navigator.wakeLock.request('screen');
-    console.log('[WakeLock] Acquired successfully');
 
     // Re-acquire wake lock when returning from background
     wakeLock.addEventListener('release', () => {
-      console.log('[WakeLock] Released');
     });
 
     return true;
   } catch (err) {
-    console.error('[WakeLock] Failed to acquire:', err);
     return false;
   }
 }
@@ -40,7 +36,6 @@ export function releaseWakeLock(): void {
   if (wakeLock) {
     wakeLock.release();
     wakeLock = null;
-    console.log('[WakeLock] Manually released');
   }
 }
 
@@ -54,9 +49,7 @@ if (typeof document !== 'undefined') {
     if (wakeLock !== null && document.visibilityState === 'visible') {
       try {
         wakeLock = await navigator.wakeLock.request('screen');
-        console.log('[WakeLock] Re-acquired after visibility change');
       } catch (err) {
-        console.error('[WakeLock] Failed to re-acquire:', err);
       }
     }
   });
@@ -68,16 +61,13 @@ if (typeof document !== 'undefined') {
 
 export async function requestFullscreen(): Promise<boolean> {
   if (!document.fullscreenEnabled) {
-    console.warn('[Fullscreen] Not supported or not allowed');
     return false;
   }
 
   try {
     await document.documentElement.requestFullscreen();
-    console.log('[Fullscreen] Entered fullscreen mode');
     return true;
   } catch (err) {
-    console.error('[Fullscreen] Failed to enter:', err);
     return false;
   }
 }
@@ -86,9 +76,7 @@ export async function exitFullscreen(): Promise<void> {
   if (document.fullscreenElement) {
     try {
       await document.exitFullscreen();
-      console.log('[Fullscreen] Exited fullscreen mode');
     } catch (err) {
-      console.error('[Fullscreen] Failed to exit:', err);
     }
   }
 }
@@ -100,9 +88,6 @@ export function isFullscreen(): boolean {
 // Listen for fullscreen changes (user pressing ESC)
 if (typeof document !== 'undefined') {
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) {
-      console.log('[Fullscreen] User exited fullscreen');
-    }
   });
 }
 
@@ -126,7 +111,6 @@ export const HAPTIC_PATTERNS = {
 
 export function triggerHaptic(pattern: HapticPattern): boolean {
   if (!('vibrate' in navigator)) {
-    console.warn('[Haptic] Vibration not supported');
     return false;
   }
 
@@ -136,12 +120,8 @@ export function triggerHaptic(pattern: HapticPattern): boolean {
       ? pattern.pattern
       : [...pattern.pattern];
     const success = navigator.vibrate(vibratePattern);
-    if (success) {
-      console.log(`[Haptic] ${pattern.description}`);
-    }
     return success;
   } catch (err) {
-    console.error('[Haptic] Failed:', err);
     return false;
   }
 }
@@ -154,7 +134,6 @@ let notificationPermission: NotificationPermission = 'default';
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (!('Notification' in window)) {
-    console.warn('[Notifications] Not supported');
     return 'denied';
   }
 
@@ -166,10 +145,8 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   try {
     const permission = await Notification.requestPermission();
     notificationPermission = permission;
-    console.log(`[Notifications] Permission: ${permission}`);
     return permission;
   } catch (err) {
-    console.error('[Notifications] Failed to request permission:', err);
     return 'denied';
   }
 }
@@ -193,12 +170,10 @@ export interface NotificationOptions {
 
 export async function showNotification(options: NotificationOptions): Promise<boolean> {
   if (!('Notification' in window)) {
-    console.warn('[Notifications] Not supported');
     return false;
   }
 
   if (Notification.permission !== 'granted') {
-    console.warn('[Notifications] Permission not granted');
     return false;
   }
 
@@ -224,10 +199,8 @@ export async function showNotification(options: NotificationOptions): Promise<bo
       });
     }
 
-    console.log(`[Notifications] Shown: ${options.title}`);
     return true;
   } catch (err) {
-    console.error('[Notifications] Failed to show:', err);
     return false;
   }
 }
@@ -291,8 +264,6 @@ export interface DeviceSetupResult {
 }
 
 export async function setupDeviceForFocus(wakeLockEnabled: boolean = true): Promise<DeviceSetupResult> {
-  console.log('[DeviceIntegration] Setting up device for focus session...');
-
   const result: DeviceSetupResult = {
     wakeLock: false,
     fullscreen: false,
@@ -303,8 +274,6 @@ export async function setupDeviceForFocus(wakeLockEnabled: boolean = true): Prom
   // 1. Request Wake Lock (only if enabled by user)
   if (wakeLockEnabled) {
     result.wakeLock = await requestWakeLock();
-  } else {
-    console.log('[WakeLock] Disabled by user preference');
   }
 
   // 2. Request Fullscreen (optional, user might prefer not to)
@@ -317,20 +286,15 @@ export async function setupDeviceForFocus(wakeLockEnabled: boolean = true): Prom
   // 4. Check Notifications permission
   result.notifications = getNotificationPermission() === 'granted';
 
-  console.log('[DeviceIntegration] Setup complete:', result);
   return result;
 }
 
 export async function cleanupDeviceAfterFocus(): Promise<void> {
-  console.log('[DeviceIntegration] Cleaning up device features...');
-
   // Release wake lock
   releaseWakeLock();
 
   // Exit fullscreen if active
   await exitFullscreen();
-
-  console.log('[DeviceIntegration] Cleanup complete');
 }
 
 // ============================================================================
@@ -412,3 +376,4 @@ export function getFocusModeInstructions(): FocusModeInstructions {
     supportLevel: 'manual',
   };
 }
+

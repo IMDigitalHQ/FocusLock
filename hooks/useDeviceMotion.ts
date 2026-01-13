@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useStore } from '../store';
 import '../types/deviceMotion.d.ts';
 
 interface DeviceMotionState {
@@ -36,8 +37,9 @@ export function useDeviceMotion(
     isEnabled: boolean = false,
     onPickup?: PickupCallback
 ): DeviceMotionState {
+    const { pickupDetectionPermissionGranted, setPickupDetectionPermissionGranted } = useStore();
     const [isSupported, setIsSupported] = useState(false);
-    const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+    const [hasPermission, setHasPermission] = useState<boolean | null>(pickupDetectionPermissionGranted ? true : null);
     const [permissionDenied, setPermissionDenied] = useState(false);
     const [pickupCount, setPickupCount] = useState(0);
 
@@ -74,27 +76,42 @@ export function useDeviceMotion(
         // If permission wasn't granted, the events won't fire
         if (typeof (window.DeviceMotionEvent as any).requestPermission === 'function') {
             // iOS - test if events fire by listening for any motion event
-            // Keep listening until we get an event (permission might work but phone was still)
-            const testHandler = () => {
-                console.log('[DeviceMotion] Permission confirmed - event received');
-                setHasPermission(true);
+            let hasReceivedEvent = false;
+
+            const testMotionHandler = () => {
+                if (!hasReceivedEvent) {
+                    hasReceivedEvent = true;
+                    setHasPermission(true);
+                    setPickupDetectionPermissionGranted(true);
+                }
             };
 
-            window.addEventListener('devicemotion', testHandler);
+            const testOrientationHandler = () => {
+                if (!hasReceivedEvent) {
+                    hasReceivedEvent = true;
+                    setHasPermission(true);
+                    setPickupDetectionPermissionGranted(true);
+                }
+            };
+
+            window.addEventListener('devicemotion', testMotionHandler);
+            window.addEventListener('deviceorientation', testOrientationHandler);
 
             // Give it a longer window since phone might be stationary
             const timeout = setTimeout(() => {
-                // After 2 seconds, if no events, try to set permission anyway if not denied
-                // The events might just not be firing because phone is very still
-                if (hasPermission === null) {
-                    console.log('[DeviceMotion] No events after 2s, assuming permission granted (phone may be still)');
-                    setHasPermission(true);
+                // After 3 seconds, if no events received, permission is likely NOT granted
+                // Don't auto-grant permission - require explicit user action
+                if (!hasReceivedEvent && hasPermission === null) {
+                    setHasPermission(false);
+                    setPermissionDenied(true);
+                    setPickupDetectionPermissionGranted(false);
                 }
-            }, 2000);
+            }, 3000);
 
             return () => {
                 clearTimeout(timeout);
-                window.removeEventListener('devicemotion', testHandler);
+                window.removeEventListener('devicemotion', testMotionHandler);
+                window.removeEventListener('deviceorientation', testOrientationHandler);
             };
         }
     }, [isEnabled, isSupported, hasPermission]);
@@ -112,9 +129,9 @@ export function useDeviceMotion(
                 const granted = motionPermission === 'granted' && orientationPermission === 'granted';
                 setHasPermission(granted);
                 setPermissionDenied(!granted);
+                setPickupDetectionPermissionGranted(granted);
                 return granted;
             } catch (error) {
-                console.error('[DeviceMotion] Permission request failed:', error);
                 setPermissionDenied(true);
                 return false;
             }
@@ -122,8 +139,9 @@ export function useDeviceMotion(
 
         // No permission needed (Android or older iOS)
         setHasPermission(true);
+        setPickupDetectionPermissionGranted(true);
         return true;
-    }, [isSupported]);
+    }, [isSupported, setPickupDetectionPermissionGranted]);
 
     // Reset pickup count
     const resetCount = useCallback(() => {
@@ -135,9 +153,6 @@ export function useDeviceMotion(
         // Allow running even if hasPermission is null - events simply won't fire if not permitted
         // This fixes the race condition where we need events to confirm permission
         if (!isEnabled || !isSupported || hasPermission === false) return;
-
-        console.log('[DeviceMotion] Setting up orientation listener, hasPermission:', hasPermission);
-
         const handleOrientation = (event: DeviceOrientationEvent) => {
             const beta = event.beta || 0; // -180 to 180, 0 = flat face up
             orientationBeta.current = beta;
@@ -172,9 +187,6 @@ export function useDeviceMotion(
         // Allow running even if hasPermission is null - events simply won't fire if not permitted
         // This fixes the race condition where we need events to confirm permission
         if (!isEnabled || !isSupported || hasPermission === false) return;
-
-        console.log('[DeviceMotion] Setting up motion listener, hasPermission:', hasPermission);
-
         const handleMotion = (event: DeviceMotionEvent) => {
             const acc = event.accelerationIncludingGravity;
             if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
@@ -203,14 +215,6 @@ export function useDeviceMotion(
             const motionPickup = isNowUpright && isSignificantMovement && (recentlyLeftFlat || wasRecentlyFlat);
 
             if (notDebounced && (orientationPickup || motionPickup)) {
-                console.log('[DeviceMotion] Pickup detected!', {
-                    orientationPickup,
-                    motionPickup,
-                    beta: orientationBeta.current,
-                    acceleration: totalAcceleration,
-                    timeSinceFlat: now - lastFlatTime.current,
-                    timeSinceFlatExit: now - lastFlatExitTime.current
-                });
                 lastPickupTime.current = now;
                 // Reset lastFlatExitTime so next pickup from flat works correctly
                 lastFlatExitTime.current = 0;
@@ -247,3 +251,4 @@ export function useDeviceMotion(
         debug: debugValues,
     };
 }
+
