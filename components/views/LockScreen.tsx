@@ -64,7 +64,6 @@ const LockScreen: React.FC = () => {
   const [showPickupReminder, setShowPickupReminder] = useState(false);
   const handlePickup = useCallback((count: number) => {
     setShowPickupReminder(true);
-    console.log('[LockScreen] Phone pickup detected, count:', count);
   }, []);
   const deviceMotion = useDeviceMotion(pickupDetectionEnabled, handlePickup);
 
@@ -90,12 +89,6 @@ const LockScreen: React.FC = () => {
     ? activeTask.subtasks.map(id => tasks.find(t => t.id === id)).filter((t): t is Task => t !== undefined)
     : [];
 
-  // Debug logging
-  useEffect(() => {
-    console.log('[LockScreen] Active Task:', activeTask);
-    console.log('[LockScreen] Has Subtasks:', hasSubtasks);
-    console.log('[LockScreen] Subtasks:', subtasks);
-  }, [activeTask, hasSubtasks, subtasks]);
 
   useEffect(() => {
     if (!currentSession) return;
@@ -353,7 +346,6 @@ const LockScreen: React.FC = () => {
 
   const resetDimmerTimeout = useCallback(() => {
     if (!shouldDim) {
-      console.log('[LockScreen] Dimmer disabled - shouldDim is false');
       return;
     }
 
@@ -365,10 +357,8 @@ const LockScreen: React.FC = () => {
     // Reset dimmed state
     setIsDimmed(false);
 
-    console.log('[LockScreen] Starting dimmer timeout (30s)');
     // Set new timeout
     dimmerTimeoutRef.current = window.setTimeout(() => {
-      console.log('[LockScreen] Dimming screen now');
       setIsDimmed(true);
     }, DIMMER_TIMEOUT_MS);
   }, [shouldDim]);
@@ -383,8 +373,6 @@ const LockScreen: React.FC = () => {
 
   // Setup dimmer timeout and event listeners
   useEffect(() => {
-    console.log('[LockScreen] Dimmer effect running, shouldDim:', shouldDim, 'wakeLock:', wakeLockEnabled, 'screenDimmer:', screenDimmerEnabled);
-
     if (!shouldDim) {
       setIsDimmed(false);
       if (dimmerTimeoutRef.current) {
@@ -398,9 +386,7 @@ const LockScreen: React.FC = () => {
     const THROTTLE_MS = 5000; // Only reset timer every 5 seconds max (unless dimmed)
 
     // Start the dimmer timeout immediately when entering lock screen
-    console.log('[LockScreen] Starting initial dimmer timeout (30s)');
     dimmerTimeoutRef.current = window.setTimeout(() => {
-      console.log('[LockScreen] Dimming screen now');
       setIsDimmed(true);
     }, DIMMER_TIMEOUT_MS);
 
@@ -415,7 +401,6 @@ const LockScreen: React.FC = () => {
         const wasDimmed = prev;
 
         if (wasDimmed || timeSinceLastInteraction > THROTTLE_MS) {
-          console.log('[LockScreen] User interaction detected, resetting dimmer timeout');
           lastInteractionTime = now;
 
           // Clear and restart timeout
@@ -423,7 +408,6 @@ const LockScreen: React.FC = () => {
             window.clearTimeout(dimmerTimeoutRef.current);
           }
           dimmerTimeoutRef.current = window.setTimeout(() => {
-            console.log('[LockScreen] Dimming screen after 30s of inactivity');
             setIsDimmed(true);
           }, DIMMER_TIMEOUT_MS);
         }

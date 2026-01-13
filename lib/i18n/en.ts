@@ -475,6 +475,7 @@ export const en = {
     title: 'Notifications',
     noNotifications: 'No active notifications',
     dismiss: 'Dismiss',
+    markAllAsRead: 'Mark All as Read',
   },
 
   // Focus Rooms

@@ -68,6 +68,7 @@ const Dashboard: React.FC = () => {
   const [sharedTasks, setSharedTasks] = useState<import('../../lib/focusRooms').SharedTask[]>([]);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
+  const [actualNotificationCount, setActualNotificationCount] = useState(0);
 
   // Ref for task input to auto-focus when add task modal opens
   const taskInputRef = useRef<HTMLInputElement>(null);
@@ -321,7 +322,7 @@ const Dashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Header */}
-      <header className="flex justify-between items-start mb-12 pt-4">
+      <header className={`flex justify-between items-start mb-12 pt-4 ${showWalkthrough ? 'relative z-0' : 'relative'}`}>
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="flex items-center gap-2">
@@ -973,6 +974,7 @@ const Dashboard: React.FC = () => {
           formatCooldownTime={formatCooldownTime}
           isOpen={showNotificationPanel}
           onClose={() => setShowNotificationPanel(false)}
+          onNotificationCountChange={setActualNotificationCount}
         />
 
         {/* FAB Flower Menu - Only visible on main dashboard, hidden when overlays are active */}
@@ -990,7 +992,7 @@ const Dashboard: React.FC = () => {
               onNotifications={() => setShowNotificationPanel(true)}
               onFocusRoom={() => setShowFocusRoom(true)}
               isInCooldown={isInCooldown}
-              hasNotifications={isInCooldown || focusIntegrityLevel > 0}
+              hasNotifications={actualNotificationCount > 0}
               voiceSupported={voiceSupported}
               isRoomHost={focusRoomService.isRoomHost()}
               isInFocusRoom={isInFocusRoom && roomParticipants.length > 1}

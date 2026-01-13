@@ -26,14 +26,14 @@ export function UpdateBanner() {
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: -20, opacity: 0 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}
-        className="fixed top-0 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none"
+        className="fixed top-0 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
       >
         <div className="pointer-events-auto w-full max-w-2xl">
-          <div className="relative bg-zinc-800 border border-zinc-700 rounded-2xl p-4 shadow-lg">
-            <div className="flex items-start gap-3">
-              {/* Icon */}
-              <div className="flex-shrink-0 mt-0.5">
+          <div className="relative bg-zinc-800 border border-zinc-700 rounded-2xl p-3 sm:p-4 shadow-lg">
+            <div className="flex flex-col sm:flex-row items-start gap-3">
+              {/* Icon - hidden on mobile */}
+              <div className="hidden sm:flex flex-shrink-0 mt-0.5">
                 <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center">
                   <RefreshCw className="w-4 h-4 text-zinc-400" />
                 </div>
@@ -44,13 +44,13 @@ export function UpdateBanner() {
                 <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
                   {t?.update?.label || 'Update beschikbaar'}
                 </p>
-                <p className="text-sm text-zinc-300">
+                <p className="text-xs sm:text-sm text-zinc-300">
                   {t?.update?.updateMessage || 'Werk nu bij om de nieuwste verbeteringen te krijgen.'}
                 </p>
               </div>
 
               {/* Actions */}
-              <div className="flex-shrink-0 flex items-center gap-2">
+              <div className="flex-shrink-0 flex items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => setDismissed(true)}
                   className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-zinc-700 transition-colors duration-200"
@@ -61,7 +61,7 @@ export function UpdateBanner() {
                 <Button
                   variant="primary"
                   onClick={applyUpdate}
-                  className="!h-9 !px-4 !rounded-xl !text-sm"
+                  className="!h-8 sm:!h-9 !px-3 sm:!px-4 !rounded-xl !text-xs sm:!text-sm flex-1 sm:flex-initial"
                 >
                   {t?.update?.updateNow || 'Updaten'}
                 </Button>

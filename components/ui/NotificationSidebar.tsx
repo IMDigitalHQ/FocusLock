@@ -4,9 +4,9 @@
  */
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Timer, Shield, ShieldCheck, ShieldAlert, X, Bell } from 'lucide-react';
+import { Timer, Shield, ShieldCheck, ShieldAlert, X, Bell, CheckCheck } from 'lucide-react';
 import { useLocale } from '../../hooks/useLocale';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 interface NotificationSidebarProps {
   isInCooldown: boolean;
@@ -26,6 +26,8 @@ interface NotificationSidebarProps {
   // External control props
   isOpen?: boolean;
   onClose?: () => void;
+  // Callback to notify parent about notification count changes
+  onNotificationCountChange?: (count: number) => void;
 }
 
 export function NotificationSidebar({
@@ -39,6 +41,7 @@ export function NotificationSidebar({
   formatCooldownTime,
   isOpen: externalIsOpen,
   onClose,
+  onNotificationCountChange,
 }: NotificationSidebarProps) {
   const { t } = useLocale();
   const [internalIsOpen, setInternalIsOpen] = useState(false);
@@ -61,12 +64,23 @@ export function NotificationSidebar({
     (isInCooldown && cooldownRemaining > 0 && !dismissed.cooldown ? 1 : 0) +
     (focusIntegrityLevel > 0 && !dismissed.strictness ? 1 : 0);
 
+  // Notify parent about notification count changes
+  useEffect(() => {
+    if (onNotificationCountChange) {
+      onNotificationCountChange(notificationCount);
+    }
+  }, [notificationCount, onNotificationCountChange]);
+
   const handleDismissCooldown = () => {
     setDismissed({ ...dismissed, cooldown: true });
   };
 
   const handleDismissStrictness = () => {
     setDismissed({ ...dismissed, strictness: true });
+  };
+
+  const handleMarkAllAsRead = () => {
+    setDismissed({ cooldown: true, strictness: true });
   };
 
   const sessionsLabel = sessionsToNormal === 1 ? t.strictness.session : t.strictness.sessions;
@@ -130,21 +144,34 @@ export function NotificationSidebar({
               className="fixed top-0 right-0 h-full w-full md:max-w-md bg-zinc-950 border-l border-zinc-800 shadow-2xl z-50 overflow-y-auto"
             >
               {/* Header */}
-              <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-light text-zinc-200">{t.notifications?.title || 'Notifications'}</h2>
-                  <p className="text-xs text-zinc-600 mt-1">
-                    {notificationCount} {notificationCount === 1 ? 'notification' : 'notifications'}
-                  </p>
+              <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 className="text-xl font-light text-zinc-200">{t.notifications?.title || 'Notifications'}</h2>
+                    <p className="text-xs text-zinc-600 mt-1">
+                      {notificationCount} {notificationCount === 1 ? 'notification' : 'notifications'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-zinc-900 transition-colors"
+                    aria-label="Close"
+                  >
+                    <X className="w-5 h-5 text-zinc-500" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-zinc-900 transition-colors"
-                  aria-label="Close"
-                >
-                  <X className="w-5 h-5 text-zinc-500" />
-                </button>
+                {/* Mark All as Read Button */}
+                {notificationCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllAsRead}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 rounded-xl transition-all text-sm text-zinc-400 hover:text-zinc-300"
+                  >
+                    <CheckCheck className="w-4 h-4" />
+                    <span>{t.notifications?.markAllAsRead || 'Mark All as Read'}</span>
+                  </button>
+                )}
               </div>
 
               {/* Notifications List */}

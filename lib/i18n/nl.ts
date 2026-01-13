@@ -476,6 +476,7 @@ export const nl: Translation = {
     title: 'Meldingen',
     noNotifications: 'Geen actieve meldingen',
     dismiss: 'Sluiten',
+    markAllAsRead: 'Alles markeren als gelezen',
   },
 
   // Focus Rooms
