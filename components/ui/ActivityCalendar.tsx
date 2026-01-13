@@ -155,7 +155,7 @@ export const ActivityCalendar = () => {
         </div>
 
         {/* Week day headers */}
-        <div className="grid grid-cols-7 gap-3">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2 md:gap-3">
           {weekDayNames.map((day, index) => (
             <div
               key={index}
@@ -174,7 +174,7 @@ export const ActivityCalendar = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
-            className="grid grid-cols-7 gap-3"
+            className="grid grid-cols-7 gap-1 sm:gap-2 md:gap-3"
           >
             {/* Empty cells before first day */}
             {emptyDays.map((i) => (
@@ -206,9 +206,9 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
   const isFuture = new Date(dayData.date) > new Date();
 
   return (
-    <div className="relative aspect-square flex flex-col items-center pt-1">
+    <div className="relative aspect-square flex flex-col items-center pt-0.5 sm:pt-1">
       {/* Day number - outside and above the ring container */}
-      <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mb-1 ${
+      <div className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center flex-shrink-0 mb-0.5 sm:mb-1 ${
         dayData.isToday
           ? 'bg-white dark:bg-white text-zinc-900'
           : hasActivity
@@ -234,7 +234,7 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
         whileHover={hasActivity ? { scale: 1.08 } : {}}
         whileTap={hasActivity ? { scale: 0.98 } : {}}
       >
-        <ActivityRing percentage={dayData.percentage} size={45} />
+        <ActivityRing percentage={dayData.percentage} size={32} responsiveSize={{ sm: 40, md: 45 }} />
 
         {/* Tooltip */}
         {showTooltip && hasActivity && (
