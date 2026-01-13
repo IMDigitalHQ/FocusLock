@@ -182,10 +182,9 @@ export const ActivityCalendar = () => {
             ))}
 
             {/* Day cells */}
-            {calendarData.days.map((dayData, index) => {
-              const key = dayData.date;
-              return <DayCell key={key} dayData={dayData} dayNumber={index + 1} />;
-            })}
+            {calendarData.days.map((dayData, index) => (
+              <DayCell dayData={dayData} dayNumber={index + 1} key={dayData.date} />
+            ))}
           </motion.div>
         </AnimatePresence>
 
