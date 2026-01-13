@@ -146,18 +146,12 @@ ${deviceInfo ? `
       margin-bottom: 0;
     }
     .section-title {
-      display: flex;
-      align-items: center;
-      gap: 12px;
       margin: 0 0 16px 0;
       color: #71717a;
       font-size: 12px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 1px;
-    }
-    .section-icon {
-      font-size: 16px;
     }
     .section-content {
       padding: 24px;
@@ -239,7 +233,6 @@ ${deviceInfo ? `
     <div class="content">
       <div class="section">
         <h2 class="section-title">
-          <span class="section-icon">📝</span>
           Beschrijving
         </h2>
         <div class="section-content">${description.replace(/\n/g, '<br>')}</div>
@@ -247,7 +240,6 @@ ${deviceInfo ? `
 
       <div class="section">
         <h2 class="section-title">
-          <span class="section-icon">🔄</span>
           Stappen om te reproduceren
         </h2>
         <div class="section-content">${steps ? steps.replace(/\n/g, '<br>') : '<em>Niet opgegeven</em>'}</div>
@@ -255,7 +247,6 @@ ${deviceInfo ? `
 
       <div class="section">
         <h2 class="section-title">
-          <span class="section-icon">💻</span>
           Apparaat & Browser
         </h2>
         ${deviceInfo ? `
@@ -297,7 +288,7 @@ ${deviceInfo ? `
     const mailOptions = {
       from: process.env.EMAIL_USER || 'support@focuslock.nl',
       to: process.env.RECIPIENT_EMAIL || 'michanvdhoek@gmail.com',
-      subject: `🐛 Focus Lock Bug Report - ${new Date().toLocaleDateString('nl-NL')}`,
+      subject: `Focus Lock Bug Report - ${new Date().toLocaleDateString('nl-NL')}`,
       text: textContent,
       html: htmlContent,
       replyTo: process.env.EMAIL_USER || 'support@focuslock.nl'
@@ -305,14 +296,7 @@ ${deviceInfo ? `
 
     // Try to send email, but don't fail if it doesn't work
     try {
-      const info = await transporter.sendMail(mailOptions);
-      console.log('Bug report email sent:', {
-        messageId: info.messageId,
-        from: mailOptions.from,
-        to: mailOptions.to,
-        accepted: info.accepted,
-        rejected: info.rejected
-      });
+      await transporter.sendMail(mailOptions);
     } catch (emailError) {
       console.error('Failed to send bug report email:', emailError.message);
     }

@@ -23,7 +23,7 @@ const EmergencyExit: React.FC = () => {
   }, [countdown]);
 
   return (
-    <div className="h-full flex flex-col justify-center p-8 max-w-md mx-auto bg-zinc-950 text-center relative z-50">
+    <div className="h-full flex flex-col justify-center p-8 max-w-md mx-auto bg-zinc-950 text-center relative isolate">
        <div className="absolute inset-0 bg-red-950/10 pointer-events-none animate-pulse-slow" />
        
        <motion.div 

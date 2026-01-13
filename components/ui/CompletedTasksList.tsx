@@ -91,31 +91,31 @@ export function CompletedTasksList({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="overflow-hidden"
+            className="mt-3 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 overflow-hidden relative z-10"
           >
-            <div className="mt-3 space-y-2">
+            <div className="space-y-2 max-h-[40vh] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-zinc-900">
               {recentlyCompleted.map((task, index) => (
                 <motion.div
                   key={task.id}
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.2, delay: index * 0.05 }}
-                  className="group flex items-center justify-between p-4 bg-zinc-900/30 border border-zinc-800/50 rounded-xl hover:bg-zinc-900/50 hover:border-zinc-700 transition-all"
+                  className="group flex items-center justify-between p-4 bg-zinc-900/50 border border-zinc-800/50 rounded-xl hover:bg-zinc-900/80 hover:border-zinc-700 transition-all"
                 >
                   {/* Task Info */}
                   <div className="flex-1 min-w-0 mr-4">
-                    <h4 className="text-sm font-light text-zinc-500 truncate">
+                    <h4 className="text-sm font-light text-zinc-400 truncate">
                       {task.title}
                     </h4>
                     <div className="flex items-center gap-2 mt-1">
                       <Clock className="w-3 h-3 text-zinc-700" />
-                      <span className="text-xs text-zinc-700 font-mono">
+                      <span className="text-xs text-zinc-600 font-mono">
                         {formatRelativeTime(task.completedAt!)}
                       </span>
                       {task.subtasks && task.subtasks.length > 0 && (
                         <>
                           <span className="text-zinc-800">•</span>
-                          <span className="text-xs text-zinc-700">
+                          <span className="text-xs text-zinc-600">
                             {task.subtasks.length} subtask{task.subtasks.length !== 1 ? 's' : ''}
                           </span>
                         </>
@@ -139,7 +139,7 @@ export function CompletedTasksList({
             </div>
 
             {/* Footer Note */}
-            <p className="mt-3 px-4 text-xs text-zinc-700 text-center">
+            <p className="mt-3 text-xs text-zinc-700 text-center">
               {t?.completedTasks?.showingLast?.replace('{n}', maxDays.toString()) ||
                 `Showing last ${maxDays} days`}
             </p>

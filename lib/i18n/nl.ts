@@ -75,6 +75,7 @@ export const nl: Translation = {
     cooldownRemaining: 'resterend',
     inCooldown: 'In rustperiode...',
     cooldownPeriod: 'Rustperiode',
+    unlimited: 'Onbeperkt',
   },
 
   // Lock Screen
@@ -429,6 +430,17 @@ export const nl: Translation = {
     focusDescription: 'Voor de beste ervaring, schakel Niet Storen of Focusmodus in op je apparaat voordat je een sessie start.',
     fullscreenTip: '💡 Tip: Je kunt ook handmatig de volledig schermmodus inschakelen door op de volledig schermknop te klikken tijdens een focussessie.',
     gotItStartFocusing: 'Begrepen, Start Focus',
+    howItWorks: 'Hoe het Werkt',
+    howItWorksDescription: 'Focus Lock helpt je gefocust te blijven door verantwoordelijkheid en beloningen.',
+    step1Title: '1. Taken Toevoegen',
+    step1Description: 'Maak een lijst van taken die je wilt voltooien tijdens je focussessie.',
+    step2Title: '2. Vergrendelen',
+    step2Description: 'Start een focussessie. De app vergrendelt je - geen gemakkelijke ontsnapping tot je een taak voltooit.',
+    step3Title: '3. Pauzes Verdienen',
+    step3Description: 'Focus 15+ minuten om pauzetijd te verdienen. Voltooi je taak om vrijheid te ontgrendelen.',
+    step4Title: '4. Reeksen Bouwen',
+    step4Description: 'Voltooi sessies consistent om dagelijkse en schone reeksen op te bouwen. Volg je voortgang.',
+    accountabilityNote: 'Focus Lock creëert verantwoordelijkheid door wrijving - niet door dwang. Je hebt altijd controle via de Nooduitgang.',
   },
 
   // Insights Screen
@@ -457,6 +469,13 @@ export const nl: Translation = {
     interrupted: 'Onderbroken',
     failureRate: 'Faalpercentage',
     successRate: 'Succespercentage',
+  },
+
+  // Notifications
+  notifications: {
+    title: 'Meldingen',
+    noNotifications: 'Geen actieve meldingen',
+    dismiss: 'Sluiten',
   },
 
   // Focus Rooms

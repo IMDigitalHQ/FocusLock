@@ -13,90 +13,114 @@ class BackgroundMusicService {
 
   /**
    * Available music tracks for focus sessions
+   * To add more tracks: place .mp3 files in public/audio/ and add entries here
    */
   private readonly tracks: MusicTrack[] = [
+    // Lofi tracks
     {
-      id: 'ambient-cascade',
-      name: 'Ambient Cascade',
-      url: '/audio/ambient-cascade.mp3',
+      id: 'lofi-dozing',
+      name: 'Dozing',
+      url: '/audio/lofi-dozing.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'ambient-minimal-1',
-      name: 'Minimal Ambient 1',
-      url: '/audio/ambient-minimal-1.mp3',
+      id: 'lofi-far-off',
+      name: 'Far Off',
+      url: '/audio/lofi-far-off.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'ambient-minimal-2',
-      name: 'Minimal Ambient 2',
-      url: '/audio/ambient-minimal-2.mp3',
+      id: 'lofi-golden-hour',
+      name: 'Golden Hour',
+      url: '/audio/lofi-golden-hour.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'ambient-minimal-3',
-      name: 'Minimal Ambient 3',
-      url: '/audio/ambient-minimal-3.mp3',
+      id: 'lofi-heading-home',
+      name: 'Heading Home',
+      url: '/audio/lofi-heading-home.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'ambient-oldkey',
-      name: 'Old Key Ambient',
-      url: '/audio/ambient-oldkey.mp3',
-      duration: 300,
-      isLooping: true,
-    },
-    {
-      id: 'ambient-static',
-      name: 'Static Ambient',
-      url: '/audio/ambient-static.mp3',
+      id: 'lofi-land-calm',
+      name: 'Land Calm',
+      url: '/audio/lofi-land-calm.mp3',
       duration: 300,
       isLooping: true,
     },
     {
       id: 'lofi-lanterns',
-      name: 'Lofi Lanterns',
+      name: 'Lanterns',
       url: '/audio/lofi-lanterns.mp3',
+      duration: 180,
+      isLooping: true,
+    },
+    {
+      id: 'lofi-relatives',
+      name: 'Relatives',
+      url: '/audio/lofi-relatives.mp3',
       duration: 300,
       isLooping: true,
     },
     {
-      id: 'lofi-snow',
-      name: 'Lofi Snow',
-      url: '/audio/lofi-snow.mp3',
+      id: 'lofi-riverside',
+      name: 'Riverside',
+      url: '/audio/lofi-riverside.mp3',
       duration: 300,
       isLooping: true,
     },
+    {
+      id: 'lofi-sea-beams',
+      name: 'Sea Beams',
+      url: '/audio/lofi-sea-beams.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'lofi-sleep-cycles',
+      name: 'Sleep Cycles',
+      url: '/audio/lofi-sleep-cycles.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    {
+      id: 'lofi-sleepovers',
+      name: 'Sleepovers',
+      url: '/audio/lofi-sleepovers.mp3',
+      duration: 300,
+      isLooping: true,
+    },
+    // Nature sounds
     {
       id: 'nature-forest-rain',
       name: 'Forest Rain',
       url: '/audio/nature-forest-rain.mp3',
-      duration: 300,
+      duration: 360,
       isLooping: true,
     },
     {
       id: 'nature-rain-gentle',
       name: 'Gentle Rain',
       url: '/audio/nature-rain-gentle.mp3',
-      duration: 300,
+      duration: 120,
       isLooping: true,
     },
     {
       id: 'nature-rain-relaxing',
       name: 'Relaxing Rain',
       url: '/audio/nature-rain-relaxing.mp3',
-      duration: 300,
+      duration: 200,
       isLooping: true,
     },
     {
       id: 'nature-water-stream',
       name: 'Water Stream',
       url: '/audio/nature-water-stream.mp3',
-      duration: 300,
+      duration: 180,
       isLooping: true,
     },
   ];
@@ -204,6 +228,22 @@ class BackgroundMusicService {
    */
   getVolume(): number {
     return this.volume;
+  }
+
+  /**
+   * Get the audio element for direct manipulation (seek, time display, etc.)
+   */
+  getAudioElement(): HTMLAudioElement | null {
+    return this.audio;
+  }
+
+  /**
+   * Seek to a specific time in seconds
+   */
+  seek(time: number): void {
+    if (this.audio) {
+      this.audio.currentTime = Math.max(0, Math.min(time, this.audio.duration || 0));
+    }
   }
 
   /**

@@ -51,6 +51,9 @@ const LockScreen: React.FC = () => {
   const [showMusicControls, setShowMusicControls] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [isRepeat, setIsRepeat] = useState(true); // Repeat is on by default for focus sessions
   const tracks = backgroundMusic.getTracks();
 
   // Picture-in-Picture
@@ -194,6 +197,28 @@ const LockScreen: React.FC = () => {
     };
   }, [musicEnabled]);
 
+  // Track audio progress for seek bar and time display
+  useEffect(() => {
+    if (!showMusicControls) return;
+
+    const updateProgress = () => {
+      const audio = backgroundMusic.getAudioElement();
+      if (audio) {
+        setAudioProgress(audio.currentTime);
+        setAudioDuration(audio.duration || 0);
+        setIsPlaying(!audio.paused);
+        // Sync repeat state with audio loop property
+        audio.loop = isRepeat;
+      }
+    };
+
+    // Update every 250ms for smooth progress bar
+    const interval = setInterval(updateProgress, 250);
+    updateProgress(); // Initial update
+
+    return () => clearInterval(interval);
+  }, [showMusicControls, isRepeat]);
+
   // Toggle music play/pause
   const toggleMusic = () => {
     if (!musicEnabled) {
@@ -243,7 +268,7 @@ const LockScreen: React.FC = () => {
 
   if (!activeTask) {
     return (
-      <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative bg-zinc-950 text-zinc-50">
+      <div className="h-full flex flex-col justify-between p-6 max-w-md mx-auto relative isolate bg-zinc-950 text-zinc-50">
         {/* Ambient Background */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-800/20 via-zinc-950/80 to-zinc-950 pointer-events-none" />
 
@@ -427,7 +452,7 @@ const LockScreen: React.FC = () => {
 
   return (
     <div
-      className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950 relative"
+      className="h-full flex flex-col justify-between p-6 max-w-md mx-auto bg-zinc-950 relative isolate"
       onClick={isDimmed ? handleWakeScreen : undefined}
     >
       {/* Screen Dimmer Overlay */}
@@ -566,105 +591,254 @@ const LockScreen: React.FC = () => {
                 className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
               />
 
-              {/* Music panel */}
+              {/* Enhanced Music panel */}
               <motion.div
                 initial={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
                 animate={{ opacity: 1, x: '-50%', y: '-50%', scale: 1 }}
                 exit={{ opacity: 0, x: '-50%', y: '-60%', scale: 0.95 }}
                 transition={{ duration: 0.2 }}
-                className="fixed top-1/2 left-1/2 w-[90%] max-w-sm bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 rounded-2xl p-4 z-50 shadow-2xl"
+                className="fixed top-1/2 left-1/2 w-[92%] max-w-[340px] bg-gradient-to-b from-zinc-900 to-zinc-950 backdrop-blur-xl border border-zinc-700/50 rounded-3xl p-5 z-50 shadow-2xl"
               >
-                {/* Header */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Music className="w-4 h-4 text-zinc-400" />
-                    <span className="text-sm font-light text-zinc-300">{t?.music?.title || 'Focus Music'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={toggleMusic}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${musicEnabled && isPlaying
-                        ? 'bg-zinc-700 hover:bg-zinc-600'
-                        : 'bg-zinc-800 hover:bg-zinc-700'
-                        }`}
-                      aria-label={musicEnabled && isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
-                    >
-                      {musicEnabled && isPlaying ? (
-                        <Volume2 className="w-4 h-4 text-zinc-300" />
-                      ) : (
-                        <VolumeX className="w-4 h-4 text-zinc-500" />
-                      )}
-                    </button>
-                    <button
-                      onClick={() => setShowMusicControls(false)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 transition-colors"
-                      aria-label="Close"
-                    >
-                      <span className="text-zinc-400 text-lg leading-none">×</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Track Selection */}
-                {musicEnabled && (
+                {musicEnabled ? (
                   <>
-                    <div className="space-y-2 mb-4">
-                      <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.selectTrack || 'Select Track'}</span>
-                      {tracks.map((track) => (
-                        <button
-                          key={track.id}
-                          onClick={() => changeTrack(track.id)}
-                          className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${selectedTrackId === track.id
-                            ? 'bg-zinc-700 text-zinc-200'
-                            : 'bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800'
-                            }`}
-                        >
-                          <div className="text-sm">{track.name}</div>
-                        </button>
-                      ))}
+                    {/* Header: Now Playing + Close */}
+                    <div className="flex items-start justify-between mb-5">
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        {/* Album art / icon */}
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600/30 to-purple-600/30 border border-blue-500/20 flex items-center justify-center flex-shrink-0 shadow-lg">
+                          {isPlaying ? (
+                            <div className="flex items-end gap-0.5 h-5">
+                              <div className="w-1 bg-blue-400 animate-bounce" style={{ height: '60%', animationDelay: '0ms' }} />
+                              <div className="w-1 bg-blue-400 animate-bounce" style={{ height: '100%', animationDelay: '150ms' }} />
+                              <div className="w-1 bg-blue-400 animate-bounce" style={{ height: '40%', animationDelay: '300ms' }} />
+                            </div>
+                          ) : (
+                            <Music className="w-6 h-6 text-blue-400" />
+                          )}
+                        </div>
+                        {/* Track info */}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[10px] text-zinc-500 uppercase tracking-widest font-medium mb-1">
+                            {isPlaying ? (t?.music?.nowPlaying || 'Now Playing') : (t?.music?.paused || 'Paused')}
+                          </div>
+                          <div className="text-base font-medium text-zinc-100 truncate leading-tight">
+                            {tracks.find(t => t.id === selectedTrackId)?.name || tracks[0]?.name || 'Select track'}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setShowMusicControls(false)}
+                        className="w-8 h-8 rounded-full flex items-center justify-center bg-zinc-800/80 hover:bg-zinc-700 transition-colors ml-2 flex-shrink-0"
+                        aria-label="Close"
+                      >
+                        <span className="text-zinc-400 text-lg leading-none">×</span>
+                      </button>
                     </div>
 
-                    {/* Volume Control */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-zinc-500 uppercase tracking-wider">{t?.music?.volume || 'Volume'}</span>
-                        <span className="text-xs text-zinc-600 font-mono">{musicVolume}%</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <VolumeX className="w-4 h-4 text-zinc-600 flex-shrink-0" />
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          value={musicVolume}
-                          onChange={handleVolumeChange}
-                          className="flex-1 h-1 bg-zinc-800 rounded-full appearance-none cursor-pointer
-                                 [&::-webkit-slider-thumb]:appearance-none
-                                 [&::-webkit-slider-thumb]:w-3
-                                 [&::-webkit-slider-thumb]:h-3
-                                 [&::-webkit-slider-thumb]:rounded-full
-                                 [&::-webkit-slider-thumb]:bg-zinc-400
-                                 [&::-webkit-slider-thumb]:cursor-pointer
-                                 [&::-moz-range-thumb]:w-3
-                                 [&::-moz-range-thumb]:h-3
-                                 [&::-moz-range-thumb]:rounded-full
-                                 [&::-moz-range-thumb]:bg-zinc-400
-                                 [&::-moz-range-thumb]:border-0
-                                 [&::-moz-range-thumb]:cursor-pointer"
+                    {/* Progress Bar */}
+                    <div className="mb-5">
+                      <div
+                        className="group relative h-1.5 bg-zinc-800 rounded-full cursor-pointer overflow-visible"
+                        onClick={(e) => {
+                          if (!audioDuration) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                          backgroundMusic.seek(percent * audioDuration);
+                          setAudioProgress(percent * audioDuration);
+                        }}
+                        role="slider"
+                        aria-label="Seek"
+                      >
+                        <div
+                          className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-500 to-blue-400 rounded-full"
+                          style={{ width: `${audioDuration > 0 ? (audioProgress / audioDuration) * 100 : 0}%` }}
                         />
-                        <Volume2 className="w-4 h-4 text-zinc-600 flex-shrink-0" />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg scale-0 group-hover:scale-100 transition-transform duration-150"
+                          style={{ left: `calc(${audioDuration > 0 ? (audioProgress / audioDuration) * 100 : 0}% - 6px)` }}
+                        />
+                      </div>
+                      <div className="flex justify-between mt-1.5 text-[11px] font-mono text-zinc-600">
+                        <span>{`${Math.floor(audioProgress / 60)}:${Math.floor(audioProgress % 60).toString().padStart(2, '0')}`}</span>
+                        <span>{audioDuration > 0 && isFinite(audioDuration) ? `${Math.floor(audioDuration / 60)}:${Math.floor(audioDuration % 60).toString().padStart(2, '0')}` : '-:--'}</span>
+                      </div>
+                    </div>
+
+                    {/* Playback Controls */}
+                    <div className="flex items-center justify-center gap-4 mb-5">
+                      {/* Previous */}
+                      <button
+                        onClick={() => {
+                          const audio = backgroundMusic.getAudioElement();
+                          if (audio && audio.currentTime > 3) {
+                            audio.currentTime = 0;
+                          } else {
+                            const currentIndex = tracks.findIndex(t => t.id === selectedTrackId);
+                            const prevIndex = currentIndex <= 0 ? tracks.length - 1 : currentIndex - 1;
+                            const prevTrack = tracks[prevIndex];
+                            if (prevTrack) {
+                              setSelectedTrackId(prevTrack.id);
+                              backgroundMusic.play(prevTrack.id, musicVolume).catch(console.error);
+                              setIsPlaying(true);
+                            }
+                          }
+                        }}
+                        className="w-12 h-12 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all active:scale-95"
+                        aria-label="Previous"
+                      >
+                        <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                        </svg>
+                      </button>
+
+                      {/* Play/Pause - Large central button */}
+                      <button
+                        onClick={toggleMusic}
+                        className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95
+                          ${isPlaying
+                            ? 'bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30'
+                            : 'bg-zinc-700 hover:bg-zinc-600'
+                          }`}
+                        aria-label={isPlaying ? (t?.music?.pause || 'Pause') : (t?.music?.play || 'Play')}
+                      >
+                        {isPlaying ? (
+                          <svg className="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+                          </svg>
+                        ) : (
+                          <svg className="w-7 h-7 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z" />
+                          </svg>
+                        )}
+                      </button>
+
+                      {/* Next */}
+                      <button
+                        onClick={() => {
+                          const currentIndex = tracks.findIndex(t => t.id === selectedTrackId);
+                          const nextIndex = (currentIndex + 1) % tracks.length;
+                          const nextTrack = tracks[nextIndex];
+                          if (nextTrack) {
+                            setSelectedTrackId(nextTrack.id);
+                            backgroundMusic.play(nextTrack.id, musicVolume).catch(console.error);
+                            setIsPlaying(true);
+                          }
+                        }}
+                        className="w-12 h-12 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all active:scale-95"
+                        aria-label="Next"
+                      >
+                        <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                        </svg>
+                      </button>
+
+                      {/* Repeat */}
+                      <button
+                        onClick={() => setIsRepeat(!isRepeat)}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95 ${isRepeat
+                            ? 'text-blue-400 bg-blue-500/20'
+                            : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+                          }`}
+                        aria-label={isRepeat ? 'Repeat on' : 'Repeat off'}
+                        title={isRepeat ? 'Repeat: On' : 'Repeat: Off'}
+                      >
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    {/* Track & Volume Row */}
+                    <div className="space-y-3">
+                      {/* Track Selector - Dropdown */}
+                      <div>
+                        <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-medium block mb-1.5">
+                          {t?.music?.selectTrack || 'Track'}
+                        </label>
+                        <select
+                          value={selectedTrackId || tracks[0]?.id || ''}
+                          onChange={(e) => changeTrack(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-zinc-800/80 border border-zinc-700/50 rounded-xl text-sm text-zinc-200 
+                                   focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-transparent transition-all
+                                   hover:bg-zinc-800 cursor-pointer appearance-none"
+                          style={{
+                            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2371717a'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                            backgroundRepeat: 'no-repeat',
+                            backgroundPosition: 'right 10px center',
+                            backgroundSize: '16px'
+                          }}
+                        >
+                          {tracks.map((track) => (
+                            <option key={track.id} value={track.id} className="bg-zinc-900">
+                              {track.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Volume Slider */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-medium">
+                            {t?.music?.volume || 'Volume'}
+                          </label>
+                          <span className="text-[11px] text-zinc-500 font-mono">{musicVolume}%</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              const newVolume = musicVolume === 0 ? 50 : 0;
+                              setMusicVolume(newVolume);
+                              backgroundMusic.setVolume(newVolume);
+                            }}
+                            className="p-1 rounded-md hover:bg-zinc-800 transition-colors"
+                            aria-label={musicVolume === 0 ? 'Unmute' : 'Mute'}
+                          >
+                            {musicVolume === 0 ? (
+                              <VolumeX className="w-4 h-4 text-zinc-500" />
+                            ) : (
+                              <Volume2 className="w-4 h-4 text-zinc-400" />
+                            )}
+                          </button>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            value={musicVolume}
+                            onChange={handleVolumeChange}
+                            className="flex-1 h-1.5 bg-zinc-800 rounded-full appearance-none cursor-pointer
+                                   [&::-webkit-slider-thumb]:appearance-none
+                                   [&::-webkit-slider-thumb]:w-3.5
+                                   [&::-webkit-slider-thumb]:h-3.5
+                                   [&::-webkit-slider-thumb]:rounded-full
+                                   [&::-webkit-slider-thumb]:bg-white
+                                   [&::-webkit-slider-thumb]:cursor-pointer
+                                   [&::-webkit-slider-thumb]:shadow-sm
+                                   [&::-moz-range-thumb]:w-3.5
+                                   [&::-moz-range-thumb]:h-3.5
+                                   [&::-moz-range-thumb]:rounded-full
+                                   [&::-moz-range-thumb]:bg-white
+                                   [&::-moz-range-thumb]:border-0
+                                   [&::-moz-range-thumb]:cursor-pointer"
+                            style={{
+                              background: `linear-gradient(to right, rgb(59, 130, 246) 0%, rgb(59, 130, 246) ${musicVolume}%, rgb(39, 39, 42) ${musicVolume}%, rgb(39, 39, 42) 100%)`
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
                   </>
-                )}
-
-                {/* Enable music prompt */}
-                {!musicEnabled && (
-                  <div className="text-center py-4">
-                    <p className="text-xs text-zinc-500 mb-3">{t?.music?.musicOff || 'Music is off'}</p>
+                ) : (
+                  /* Enable music prompt */
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 rounded-full bg-zinc-800 flex items-center justify-center mx-auto mb-4">
+                      <Music className="w-8 h-8 text-zinc-600" />
+                    </div>
+                    <h3 className="text-lg font-medium text-zinc-200 mb-2">{t?.music?.title || 'Focus Music'}</h3>
+                    <p className="text-sm text-zinc-500 mb-5">{t?.music?.musicOff || 'Music is off'}</p>
                     <button
                       onClick={() => setMusicEnabled(true)}
-                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg transition-colors"
+                      className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-xl transition-colors font-medium"
                     >
                       {t?.music?.enableMusic || 'Enable Music'}
                     </button>

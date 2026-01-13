@@ -1,7 +1,7 @@
 {
   "name": "Focus Lock - Deep Work Focus Timer",
   "short_name": "Focus Lock",
-  "version": "2.0.24",
+  "version": "2.0.29",
   "description": "Achieve deep focus with Focus Lock. Science-based focus timer that actively limits distractions. No escape, only deep work. Free Progressive Web App for maximum productivity.",
   "start_url": "/?utm_source=pwa&utm_medium=homescreen",
   "scope": "/",

@@ -73,6 +73,7 @@ export const en = {
     cooldownRemaining: 'remaining',
     inCooldown: 'In rest period...',
     cooldownPeriod: 'Rest period',
+    unlimited: 'Unlimited',
   },
 
   // Lock Screen
@@ -428,6 +429,17 @@ export const en = {
     focusDescription: 'For the best experience, enable Do Not Disturb or Focus mode on your device before starting a session.',
     fullscreenTip: '💡 Tip: You can also manually enable fullscreen mode by clicking the fullscreen button during a focus session.',
     gotItStartFocusing: 'Got it, Start Focusing',
+    howItWorks: 'How it Works',
+    howItWorksDescription: 'Focus Lock helps you stay focused through accountability and rewards.',
+    step1Title: '1. Add Tasks',
+    step1Description: 'Create a list of tasks you want to complete during your focus session.',
+    step2Title: '2. Lock In',
+    step2Description: 'Start a focus session. The app locks you in - no easy escape until you complete a task.',
+    step3Title: '3. Earn Breaks',
+    step3Description: 'Focus for 15+ minutes to earn break time. Complete your task to unlock freedom.',
+    step4Title: '4. Build Streaks',
+    step4Description: 'Complete sessions consistently to build daily and clean streaks. Track your progress.',
+    accountabilityNote: 'Focus Lock creates accountability through friction - not force. You always have control via Emergency Exit.',
   },
 
   // Insights Screen
@@ -456,6 +468,13 @@ export const en = {
     interrupted: 'Interrupted',
     failureRate: 'Failure Rate',
     successRate: 'Success Rate',
+  },
+
+  // Notifications
+  notifications: {
+    title: 'Notifications',
+    noNotifications: 'No active notifications',
+    dismiss: 'Dismiss',
   },
 
   // Focus Rooms

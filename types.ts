@@ -5,6 +5,7 @@ export interface Task {
   title: string;
   description?: string;
   durationMinutes: number;
+  isUnlimited?: boolean; // No defined end time - show infinity icon
   completedAt?: number; // timestamp
   createdAt: number;
   // Task Chunking
@@ -91,7 +92,7 @@ export interface AppState {
 
   // Actions
   notifyIfEnabled: (options: NotificationOptions) => Promise<boolean>;
-  addTask: (title: string, duration: number, parentTaskId?: string) => void;
+  addTask: (title: string, duration: number, parentTaskId?: string, isUnlimited?: boolean) => void;
   completeTask: (id: string) => void;
   deleteTask: (id: string) => void;
   updateTaskDuration: (id: string, newDuration: number) => void;

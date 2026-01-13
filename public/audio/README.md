@@ -4,27 +4,28 @@ This directory contains background music tracks for the Focus Lock PWA.
 
 ## Available Files
 
-This directory now contains **12 royalty-free music tracks** across multiple genres:
+This directory now contains **15 high-quality music tracks** across multiple genres suitable for extended focus sessions:
 
-### Ambient/Electronic (6 tracks)
-- ambient-cascade.mp3
-- ambient-minimal-1.mp3
-- ambient-minimal-2.mp3
-- ambient-minimal-3.mp3
-- ambient-oldkey.mp3
-- ambient-static.mp3
+### Lo-Fi (11 tracks, 8-10 minutes each)
+- lofi-dozing.mp3 - Chris Mazuera
+- lofi-far-off.mp3 - Casiio
+- lofi-golden-hour.mp3 - Jhove x fourwalls
+- lofi-heading-home.mp3 - Ajmw
+- lofi-land-calm.mp3 - Tom Doolie
+- lofi-lanterns.mp3 - Kalaido
+- lofi-relatives.mp3 - Phlocalyst
+- lofi-riverside.mp3 - Slo Loris
+- lofi-sea-beams.mp3 - Kinissue
+- lofi-sleep-cycles.mp3 - goodnyght
+- lofi-sleepovers.mp3 - LESKY
 
-### Lo-Fi (2 tracks)
-- lofi-lanterns.mp3
-- lofi-snow.mp3
+### Nature Sounds (4 tracks, 3-10 minutes each)
+- nature-forest-rain.mp3 - Rain with forest birds
+- nature-rain-gentle.mp3 - Gentle rainfall
+- nature-rain-relaxing.mp3 - Relaxing rain
+- nature-water-stream.mp3 - Mountain streams
 
-### Nature Sounds (4 tracks)
-- nature-forest-rain.mp3
-- nature-rain-gentle.mp3
-- nature-rain-relaxing.mp3
-- nature-water-stream.mp3
-
-All tracks are licensed under CC0 1.0 Universal (Public Domain) or equivalent royalty-free licenses. See [LICENSES.md](LICENSES.md) for complete attribution and licensing information.
+All tracks are licensed under CC0 1.0 Universal (Public Domain) or Internet Archive Community Audio licenses. See [LICENSES.md](LICENSES.md) for complete attribution and licensing information.
 
 ## Specifications
 

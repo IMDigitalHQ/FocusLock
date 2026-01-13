@@ -209,11 +209,12 @@ export const useStore = create<AppState>()(
         longestCleanStreak: 0,
       },
 
-      addTask: (title, duration) => {
+      addTask: (title, duration, parentTaskId, isUnlimited) => {
         const newTask: Task = {
           id: uuidv4(),
           title,
           durationMinutes: duration,
+          isUnlimited: isUnlimited || false,
           createdAt: Date.now(),
         };
 

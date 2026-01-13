@@ -14,7 +14,11 @@
       "Bash(npm uninstall:*)",
       "Bash(netstat:*)",
       "Bash(findstr:*)",
-      "Bash(taskkill:*)"
+      "Bash(taskkill:*)",
+      "Bash(npm run preview:*)",
+      "Bash(du -sh:*)",
+      "Read(//c/Users/micha/Downloads/IMDigital/Code/Applicaties/FocusLock/**)",
+      "Bash(du:*)"
     ]
   }
 }

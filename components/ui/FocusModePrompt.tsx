@@ -1,4 +1,4 @@
-import { X, Smartphone, Bell, Maximize, Zap } from 'lucide-react';
+import { X, Smartphone, Bell, Maximize, Zap, CheckCircle, Lock, Trophy, Timer } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
@@ -10,6 +10,7 @@ import {
   type DeviceSetupResult,
 } from '../../lib/deviceIntegration';
 import { useLocale } from '../../hooks/useLocale';
+import { useStore } from '../../store';
 
 interface FocusModePromptProps {
   onDismiss: () => void;
@@ -18,6 +19,7 @@ interface FocusModePromptProps {
 
 export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusModePromptProps) {
   const { t } = useLocale();
+  const { setNotificationsEnabled } = useStore();
   const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState<'intro' | 'permissions' | 'instructions'>('intro');
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(
@@ -41,8 +43,41 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
   };
 
   const handleRequestNotifications = async () => {
-    const permission = await requestNotificationPermission();
-    setNotificationPermission(permission);
+    if (!('Notification' in window)) {
+      console.warn('[Notifications] Not supported');
+      setNotificationPermission('denied');
+      return;
+    }
+
+    // If already denied, can't request again
+    if (Notification.permission === 'denied') {
+      setNotificationPermission('denied');
+      return;
+    }
+
+    try {
+      // Request permission (will show browser prompt)
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+
+      if (permission === 'granted') {
+        // Enable notifications in store
+        setNotificationsEnabled(true);
+
+        // Show confirmation notification
+        try {
+          new Notification(t.settings?.notificationsTitle || 'Notifications Enabled', {
+            body: t.settings?.notificationsBody || 'You will now receive focus session notifications',
+            icon: '/android-chrome-192x192.png',
+          });
+        } catch (error) {
+          console.error('Failed to show notification:', error);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to request notification permission:', error);
+      setNotificationPermission(Notification.permission);
+    }
   };
 
   const handleContinue = () => {
@@ -184,7 +219,7 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
             </motion.div>
           )}
 
-          {/* Instructions Step */}
+          {/* How it Works Step */}
           {step === 'instructions' && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -193,34 +228,43 @@ export default function FocusModePrompt({ onDismiss, onSetupComplete }: FocusMod
             >
               <div className="flex items-center gap-3">
                 <div className="p-3 bg-zinc-800 rounded-2xl">
-                  <Smartphone className="w-6 h-6 text-zinc-300" />
+                  <Zap className="w-6 h-6 text-zinc-300" />
                 </div>
                 <h2 className="text-2xl font-light text-zinc-100">
-                  {t.focusModePrompt.enableFocus.replace('{platform}', instructions.platform)}
+                  {t.focusModePrompt.howItWorks || 'How it Works'}
                 </h2>
               </div>
 
               <p className="text-zinc-400 leading-relaxed">
-                {t.focusModePrompt.focusDescription}
+                {t.focusModePrompt.howItWorksDescription || 'Focus Lock helps you stay focused through accountability and rewards.'}
               </p>
 
               <div className="space-y-3">
-                {instructions.instructions.map((instruction, index) => (
-                  <div
-                    key={index}
-                    className="flex items-start gap-3 p-3 bg-zinc-800/30 rounded-xl"
-                  >
-                    <div className="flex-shrink-0 w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400 text-sm font-mono">
-                      {index + 1}
-                    </div>
-                    <p className="text-zinc-300 text-sm leading-relaxed pt-0.5">{instruction}</p>
-                  </div>
-                ))}
+                <FeatureCard
+                  icon={<CheckCircle className="w-5 h-5" />}
+                  title={t.focusModePrompt.step1Title || '1. Add Tasks'}
+                  description={t.focusModePrompt.step1Description || 'Create a list of tasks you want to complete during your focus session.'}
+                />
+                <FeatureCard
+                  icon={<Lock className="w-5 h-5" />}
+                  title={t.focusModePrompt.step2Title || '2. Lock In'}
+                  description={t.focusModePrompt.step2Description || 'Start a focus session. The app locks you in - no easy escape until you complete a task.'}
+                />
+                <FeatureCard
+                  icon={<Timer className="w-5 h-5" />}
+                  title={t.focusModePrompt.step3Title || '3. Earn Breaks'}
+                  description={t.focusModePrompt.step3Description || 'Focus for 15+ minutes to earn break time. Complete your task to unlock freedom.'}
+                />
+                <FeatureCard
+                  icon={<Trophy className="w-5 h-5" />}
+                  title={t.focusModePrompt.step4Title || '4. Build Streaks'}
+                  description={t.focusModePrompt.step4Description || 'Complete sessions consistently to build daily and clean streaks. Track your progress.'}
+                />
               </div>
 
               <div className="p-4 bg-zinc-800/50 border border-zinc-700 rounded-2xl">
                 <p className="text-zinc-400 text-xs leading-relaxed">
-                  {t.focusModePrompt.fullscreenTip}
+                  {t.focusModePrompt.accountabilityNote || 'Focus Lock creates accountability through friction - not force. You always have control via Emergency Exit.'}
                 </p>
               </div>
 

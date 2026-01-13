@@ -97,24 +97,7 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
             disabled ? 'opacity-50 cursor-not-allowed' : ''
           }`}
         >
-          {!isCompleted && (
-            <motion.div
-              animate={{
-                x: [0, 6, 0],
-              }}
-              transition={{
-                repeat: Infinity,
-                duration: 1.2,
-                ease: "easeInOut",
-                repeatType: "loop"
-              }}
-            >
-              <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
-            </motion.div>
-          )}
-          {isCompleted && (
-            <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
-          )}
+          <ChevronRight className="w-6 h-6 text-zinc-900" strokeWidth={2.5} />
         </motion.div>
       </div>
     </div>

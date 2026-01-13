@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, BarChart3, Clock, TrendingUp, Shield, Timer, Layers, ShieldAlert, ShieldCheck, Settings, Mic, Users, Sparkles } from 'lucide-react';
+import { Plus, X, Play, TrendingUp, Layers, Shield, ShieldAlert, ShieldCheck, Settings, Users, Sparkles, Infinity } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
@@ -12,11 +12,13 @@ import { InsightCard } from '../ui/InsightCard';
 import { CompletedTasksList } from '../ui/CompletedTasksList';
 import { VoiceAssistant } from '../ui/VoiceAssistant';
 import { isSpeechRecognitionSupported } from '../../lib/voiceAssistant';
-import { StreakDisplay } from '../ui/StreakDisplay';
 import { FocusRoomModal } from '../FocusRoomModal';
 import { FocusRoomBadge } from '../ui/FocusRoomBadge';
 import { focusRoomService, Participant } from '../../lib/focusRooms';
 import type { FocusInsight } from '../../types';
+import FocusModePrompt from '../ui/FocusModePrompt';
+import { NotificationSidebar } from '../ui/NotificationSidebar';
+import { FloatingActionMenu } from '../ui/FloatingActionMenu';
 
 const Dashboard: React.FC = () => {
   const {
@@ -40,7 +42,6 @@ const Dashboard: React.FC = () => {
     resetSessionCoach,
     currentCoachMessage,
     dismissCoachMessage,
-    streaks,
   } = useStore();
   const { t } = useLocale();
   const [isAdding, setIsAdding] = useState(false);
@@ -48,11 +49,11 @@ const Dashboard: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDuration, setNewTaskDuration] = useState('25');
+  const [isUnlimited, setIsUnlimited] = useState(false);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [insights, setInsights] = useState<FocusInsight[]>([]);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-  const [showStrictnessNotification, setShowStrictnessNotification] = useState(false);
   const [showStrictnessIcon, setShowStrictnessIcon] = useState(false);
   const [showStrictnessInfo, setShowStrictnessInfo] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -65,6 +66,8 @@ const Dashboard: React.FC = () => {
   const [isInFocusRoom, setIsInFocusRoom] = useState(false);
   const [taskAssignTo, setTaskAssignTo] = useState<string>('self'); // 'self', 'everyone', or participantId
   const [sharedTasks, setSharedTasks] = useState<import('../../lib/focusRooms').SharedTask[]>([]);
+  const [showWalkthrough, setShowWalkthrough] = useState(false);
+  const [showNotificationPanel, setShowNotificationPanel] = useState(false);
 
   // Ref for task input to auto-focus when add task modal opens
   const taskInputRef = useRef<HTMLInputElement>(null);
@@ -82,6 +85,12 @@ const Dashboard: React.FC = () => {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches
       || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsPWA(isStandalone);
+
+    // Check if user has seen the walkthrough
+    const hasSeenWalkthrough = localStorage.getItem('focuslock:hasSeenDevicePrompt');
+    if (hasSeenWalkthrough !== 'true') {
+      setShowWalkthrough(true);
+    }
   }, []);
 
   // Auto-focus task input when add task modal opens
@@ -139,27 +148,10 @@ const Dashboard: React.FC = () => {
     };
   }, [startFocus, addTask]);
 
-  // Handle strictness notification animation sequence
+  // Show strictness icon immediately when level changes
   useEffect(() => {
-    if (focusIntegrityLevel > 0) {
-      // Show notification first
-      setShowStrictnessNotification(true);
-      setShowStrictnessIcon(false);
-
-      // After 4 seconds, hide notification and show icon
-      const timer = setTimeout(() => {
-        setShowStrictnessNotification(false);
-        // Wait for notification to fade out before showing icon
-        setTimeout(() => {
-          setShowStrictnessIcon(true);
-        }, 400); // Wait for exit animation
-      }, 4000);
-
-      return () => clearTimeout(timer);
-    } else {
-      setShowStrictnessNotification(false);
-      setShowStrictnessIcon(false);
-    }
+    // Icon appears immediately - no delay needed since inline notification is gone
+    setShowStrictnessIcon(focusIntegrityLevel > 0);
   }, [focusIntegrityLevel]);
 
   // Load insights on mount
@@ -200,13 +192,13 @@ const Dashboard: React.FC = () => {
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
-    const duration = parseInt(newTaskDuration);
-    if (newTaskTitle.trim() && duration > 0) {
+    const duration = isUnlimited ? 0 : parseInt(newTaskDuration);
+    if (newTaskTitle.trim() && (isUnlimited || duration > 0)) {
       const localParticipant = focusRoomService.getLocalParticipant();
 
       // Add task locally for self or everyone
       if (taskAssignTo === 'self' || taskAssignTo === 'everyone') {
-        addTask(newTaskTitle, duration);
+        addTask(newTaskTitle, duration, undefined, isUnlimited);
       }
 
       // When in a room, share all tasks so everyone can see who has what
@@ -230,6 +222,7 @@ const Dashboard: React.FC = () => {
 
       setNewTaskTitle('');
       setTaskAssignTo('self');
+      setIsUnlimited(false);
       setIsAdding(false);
     }
   };
@@ -282,8 +275,15 @@ const Dashboard: React.FC = () => {
   const isValidDuration = parseInt(newTaskDuration) > 0;
 
   return (
-    <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full relative">
+    <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full relative isolate">
       <InstallPrompt />
+
+      {/* Walkthrough / Focus Mode Prompt */}
+      {showWalkthrough && (
+        <FocusModePrompt
+          onDismiss={() => setShowWalkthrough(false)}
+        />
+      )}
 
       {/* Voice Assistant Modal */}
       <VoiceAssistant
@@ -321,7 +321,7 @@ const Dashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Header */}
-      <header className="flex justify-between items-start mb-8 pt-4">
+      <header className="flex justify-between items-start mb-12 pt-4">
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="flex items-center gap-2">
@@ -420,15 +420,7 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowFocusRoom(true)}
-            className="flex flex-col items-center gap-1 text-zinc-500 hover:text-zinc-300 transition-colors group"
-            aria-label="Focus Room"
-          >
-            <Users className="w-5 h-5 group-hover:scale-110 transition-transform" strokeWidth={1.5} />
-            <span className="text-[9px] uppercase tracking-wider font-mono">{t.focusRooms?.title || 'Room'}</span>
-          </button>
+
           <button
             type="button"
             onClick={() => setShowInsights(true)}
@@ -468,18 +460,6 @@ const Dashboard: React.FC = () => {
         externalRoom={focusRoomService.getRoom()}
         externalParticipants={roomParticipants}
       />
-
-      {/* Streaks Display */}
-      {(streaks.currentDailyStreak > 0 || streaks.currentCleanStreak > 0) && (
-        <div className="mb-6">
-          <StreakDisplay
-            dailyStreak={streaks.currentDailyStreak}
-            cleanStreak={streaks.currentCleanStreak}
-            variant="compact"
-            showLabels={true}
-          />
-        </div>
-      )}
 
       {/* Shared Tasks from Room - Grouped by Participant (show ALL tasks in room mode) */}
       {isInFocusRoom && sharedTasks.length > 0 && (() => {
@@ -749,6 +729,11 @@ const Dashboard: React.FC = () => {
                         />
                         <span className="text-zinc-500 text-xs font-mono">{t.dashboard.minutes}</span>
                       </div>
+                    ) : task.isUnlimited ? (
+                      <span className="text-zinc-300 text-xs flex items-center gap-1">
+                        <Infinity size={14} />
+                        {t.dashboard.unlimited}
+                      </span>
                     ) : (
                       <button
                         type="button"
@@ -846,65 +831,6 @@ const Dashboard: React.FC = () => {
           ))}
         </AnimatePresence>
 
-        {/* Strictness Level Indicator (show temporarily, then moves to header) */}
-        <AnimatePresence>
-          {showStrictnessNotification && focusIntegrityLevel > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -20, scale: 0.95 }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="mx-auto max-w-sm px-4 py-3 mt-4 bg-zinc-900/50 border border-zinc-800 rounded-2xl"
-            >
-              <div className="flex items-start gap-3">
-                {focusIntegrityLevel === 1 && <Shield size={16} className="text-amber-500 mt-0.5 flex-shrink-0" />}
-                {focusIntegrityLevel === 2 && <ShieldCheck size={16} className="text-orange-500 mt-0.5 flex-shrink-0" />}
-                {focusIntegrityLevel === 3 && <ShieldAlert size={16} className="text-red-500 mt-0.5 flex-shrink-0" />}
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs text-zinc-400 font-mono uppercase tracking-wider">
-                      {strictnessConfig.levelName}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-500 leading-relaxed">
-                    {strictnessConfig.supportiveMessage}
-                  </p>
-                  <p className="text-[10px] text-zinc-600 mt-2">
-                    {t.strictness.minFocus}: {strictnessConfig.minFocusMinutes} min •
-                    {t.strictness.reward}: {Math.round(strictnessConfig.rewardRatio * 100)}% •
-                    {t.strictness.backToNormal}: {sessionsToNormal} {sessionsLabel} (~{focusMinutesToNormal} {t.common.minutes})
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Cooldown Indicator */}
-        {isInCooldown && cooldownRemaining > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mx-auto max-w-sm px-4 py-3 mt-4 bg-orange-950/20 border border-orange-900/50 rounded-2xl"
-          >
-            <div className="flex items-start gap-3">
-              <Timer size={16} className="text-orange-500 mt-0.5 flex-shrink-0" />
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs text-orange-400 font-mono uppercase tracking-wider">
-                    {t.dashboard.cooldownActive}
-                  </span>
-                </div>
-                <p className="text-xs text-orange-500/80 leading-relaxed">
-                  {t.dashboard.cooldownMessage}
-                </p>
-                <p className="text-xs text-orange-600 font-mono mt-2">
-                  {formatCooldownTime(cooldownEndTime)} {t.dashboard.cooldownRemaining}
-                </p>
-              </div>
-            </div>
-          </motion.div>
-        )}
       </div>
 
       {/* Floating Action / Add Modal - Extra padding in browser mode for browser nav bar */}
@@ -938,27 +864,38 @@ const Dashboard: React.FC = () => {
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-mono text-zinc-500 uppercase">{t.dashboard.duration}</span>
-                  <div className="flex items-center bg-zinc-950 rounded-lg border border-zinc-800 px-3 py-1 focus-within:border-zinc-600 transition-colors">
-                    <input
-                      type="number"
-                      min="1"
-                      max="999"
-                      value={newTaskDuration}
-                      onChange={(e) => setNewTaskDuration(e.target.value)}
-                      className="w-12 bg-transparent text-right text-sm font-mono text-zinc-200 focus:outline-none appearance-none"
-                      aria-label="Task duration in minutes"
-                    />
-                    <span className="text-zinc-600 text-xs ml-1 font-mono">{t.dashboard.minutes}</span>
-                  </div>
+                  {!isUnlimited && (
+                    <div className="flex items-center bg-zinc-950 rounded-lg border border-zinc-800 px-3 py-1 focus-within:border-zinc-600 transition-colors">
+                      <input
+                        type="number"
+                        min="1"
+                        max="999"
+                        value={newTaskDuration}
+                        onChange={(e) => setNewTaskDuration(e.target.value)}
+                        className="w-12 bg-transparent text-right text-sm font-mono text-zinc-200 focus:outline-none appearance-none"
+                        aria-label="Task duration in minutes"
+                      />
+                      <span className="text-zinc-600 text-xs ml-1 font-mono">{t.dashboard.minutes}</span>
+                    </div>
+                  )}
+                  {isUnlimited && (
+                    <div className="flex items-center gap-2 text-zinc-200">
+                      <Infinity size={18} />
+                      <span className="text-sm font-mono">{t.dashboard.unlimited}</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-5 gap-2">
                   {[15, 25, 45, 60].map(min => (
                     <button
                       key={min}
                       type="button"
-                      onClick={() => setNewTaskDuration(min.toString())}
-                      className={`py-2 rounded-xl text-xs font-mono border transition-colors ${newTaskDuration === min.toString()
+                      onClick={() => {
+                        setNewTaskDuration(min.toString());
+                        setIsUnlimited(false);
+                      }}
+                      className={`py-2 rounded-xl text-xs font-mono border transition-colors ${!isUnlimited && newTaskDuration === min.toString()
                         ? 'bg-zinc-100 text-zinc-950 border-zinc-100 font-medium'
                         : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-600'
                         }`}
@@ -966,6 +903,17 @@ const Dashboard: React.FC = () => {
                       {min}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setIsUnlimited(!isUnlimited)}
+                    className={`py-2 rounded-xl text-xs font-mono border transition-colors flex items-center justify-center ${isUnlimited
+                      ? 'bg-zinc-100 text-zinc-950 border-zinc-100 font-medium'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-600'
+                      }`}
+                    aria-label={t.dashboard.unlimited}
+                  >
+                    <Infinity size={16} />
+                  </button>
                 </div>
               </div>
 
@@ -1013,53 +961,47 @@ const Dashboard: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {!isAdding && (activeTasks.length > 0 || (isInFocusRoom && sharedTasks.length > 0)) && (
-          isInFocusRoom && roomParticipants.length > 1 ? (
-            // In room: only host can start, and it starts for everyone
-            focusRoomService.isRoomHost() ? (
-              <Button
-                onClick={() => {
-                  focusRoomService.startFocusAll();
-                  startFocus();
-                }}
-                disabled={isInCooldown}
-                className={`shadow-[0_0_30px_-5px_rgba(255,255,255,0.15)] ${isInCooldown ? 'opacity-50 cursor-not-allowed' : ''}`}
-              >
-                <Users className="w-4 h-4 mr-2" />
-                {t.focusRooms?.startTogether || 'Start Together'}
-              </Button>
-            ) : (
-              <Button
-                disabled
-                className="opacity-50 cursor-not-allowed"
-              >
-                <Users className="w-4 h-4 mr-2" />
-                {t.focusRooms?.waitingForHost || 'Waiting for host...'}
-              </Button>
-            )
-          ) : (
-            // Not in room or alone: normal start
-            <Button
-              onClick={startFocus}
-              disabled={isInCooldown}
-              className={`shadow-[0_0_30px_-5px_rgba(255,255,255,0.15)] ${isInCooldown ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              <Play className="w-4 h-4 fill-current mr-2" />
-              {isInCooldown ? t.dashboard.inCooldown : t.dashboard.startFocusSession}
-            </Button>
-          )
-        )}
+        {/* Notification Panel - Controlled externally via FAB */}
+        <NotificationSidebar
+          isInCooldown={isInCooldown}
+          cooldownRemaining={cooldownRemaining}
+          cooldownEndTime={cooldownEndTime}
+          focusIntegrityLevel={focusIntegrityLevel}
+          strictnessConfig={strictnessConfig}
+          sessionsToNormal={sessionsToNormal}
+          focusMinutesToNormal={focusMinutesToNormal}
+          formatCooldownTime={formatCooldownTime}
+          isOpen={showNotificationPanel}
+          onClose={() => setShowNotificationPanel(false)}
+        />
 
-        {!isAdding && (
-          <div className={voiceSupported ? "grid grid-cols-[1fr,auto] gap-2" : ""}>
-            <Button variant="secondary" onClick={() => setIsAdding(true)} className={voiceSupported ? "" : "w-full"}>
-              <Plus className="w-5 h-5" /> {activeTasks.length === 0 ? t.dashboard.addFirstTask : t.dashboard.addTask}
-            </Button>
-            {voiceSupported && (
-              <Button variant="secondary" onClick={() => setShowVoiceAssistant(true)} className="w-18 flex-shrink-0" title="Slimme taak invoer">
-                <Sparkles className="w-5 h-5" />
-              </Button>
-            )}
+        {/* FAB Flower Menu - Only visible on main dashboard, hidden when overlays are active */}
+        {!isAdding && !showSettings && !showInsights && !showFocusRoom && !showVoiceAssistant && (
+          <div className="flex justify-center">
+            <FloatingActionMenu
+              onStartFocus={() => {
+                if (isInFocusRoom && roomParticipants.length > 1 && focusRoomService.isRoomHost()) {
+                  focusRoomService.startFocusAll();
+                }
+                startFocus();
+              }}
+              onAddTask={() => setIsAdding(true)}
+              onVoiceAssistant={() => setShowVoiceAssistant(true)}
+              onNotifications={() => setShowNotificationPanel(true)}
+              onFocusRoom={() => setShowFocusRoom(true)}
+              isInCooldown={isInCooldown}
+              hasNotifications={isInCooldown || focusIntegrityLevel > 0}
+              voiceSupported={voiceSupported}
+              isRoomHost={focusRoomService.isRoomHost()}
+              isInFocusRoom={isInFocusRoom && roomParticipants.length > 1}
+              waitingForHost={isInFocusRoom && roomParticipants.length > 1 && !focusRoomService.isRoomHost()}
+              canStartFocus={activeTasks.length > 0 || (isInFocusRoom && sharedTasks.length > 0)}
+              startTogetherLabel={t.focusRooms?.startTogether || 'Start Together'}
+              waitingLabel={t.focusRooms?.waitingForHost || 'Waiting for host...'}
+              startFocusLabel={t.dashboard?.startFocusSession || 'Start Focus'}
+              cooldownLabel={t.dashboard?.inCooldown || 'In rest period...'}
+              noTasksLabel={t.dashboard?.addFirstTask || 'Add a task first'}
+            />
           </div>
         )}
 
