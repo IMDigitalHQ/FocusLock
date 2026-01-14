@@ -84,14 +84,17 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
 
   // Touch events
   const handleTouchStart = (e: React.TouchEvent) => {
+    e.preventDefault();
     handleStart(e.touches[0].clientX);
   };
 
   const handleTouchMove = useCallback((e: TouchEvent) => {
+    e.preventDefault();
     handleMove(e.touches[0].clientX);
   }, [handleMove]);
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = useCallback((e: TouchEvent) => {
+    e.preventDefault();
     handleEnd();
   }, [handleEnd]);
 
@@ -100,7 +103,7 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
     if (isDragging) {
       document.addEventListener('mousemove', handleMouseMove);
       document.addEventListener('mouseup', handleMouseUp);
-      document.addEventListener('touchmove', handleTouchMove);
+      document.addEventListener('touchmove', handleTouchMove, { passive: false });
       document.addEventListener('touchend', handleTouchEnd);
 
       return () => {
@@ -143,11 +146,14 @@ export const SliderButton: React.FC<SliderButtonProps> = ({
           ref={sliderRef}
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
-          className={`absolute left-1 z-20 w-16 h-14 bg-zinc-100 rounded-xl flex items-center justify-center shadow-lg select-none transition-transform ${
+          className={`absolute left-1 z-20 w-16 h-14 bg-zinc-100 rounded-xl flex items-center justify-center shadow-lg select-none ${
             disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
-          } ${!isDragging ? 'transition-all duration-300 ease-out' : ''}`}
+          }`}
           style={{
             transform: `translateX(${dragX}px)`,
+            transition: isDragging ? 'none' : 'transform 300ms ease-out',
+            willChange: isDragging ? 'transform' : 'auto',
+            touchAction: 'none',
           }}
         >
           <ChevronRight className="w-6 h-6 text-zinc-900 pointer-events-none" strokeWidth={2.5} />

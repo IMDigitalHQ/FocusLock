@@ -153,6 +153,10 @@ export interface AppState {
   showThoughtReview: boolean;
   sessionThoughtsToReview: ThoughtDump[];
 
+  // Break Claiming - Track if user claimed break during session
+  breakClaimedDuringSession: boolean;
+  claimBreak: () => void;
+
   // Capture & Release Actions
   addThoughtDump: (content: string) => void;
   markThoughtReviewed: (id: string) => void;

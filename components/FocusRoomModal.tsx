@@ -48,11 +48,12 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         // Check for room code in URL parameters
         const urlParams = new URLSearchParams(window.location.search);
         const urlRoomCode = urlParams.get('room');
+
         if (urlRoomCode && urlRoomCode.length === 6) {
             // Set room code and switch to join view
             setRoomCode(formatRoomCode(urlRoomCode));
             setView('join');
-            
+
             // Auto-join if user already has a name
             if (storedName && storedName.trim()) {
                 // Small delay to let the view render
@@ -72,6 +73,10 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                             });
                     }
                 }, 100);
+            } else {
+                // Open modal with room code if user name is not set
+                setRoomCode(formatRoomCode(urlRoomCode));
+                setView('join');
             }
         }
     }, []);

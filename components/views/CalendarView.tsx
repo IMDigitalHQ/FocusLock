@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Calendar as CalendarIcon } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useStore } from '../../store';
 import { useLocale } from '../../hooks/useLocale';
@@ -15,37 +15,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onBack }) => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      transition={{ duration: 0.4 }}
-      className="fixed inset-0 bg-white dark:bg-zinc-950 overflow-y-auto"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      className="fixed inset-0 overflow-y-auto"
+      style={{ backgroundColor: 'var(--bg-primary)' }}
     >
-      <div className="h-full flex flex-col p-6 max-w-md mx-auto w-full">
+      <div className="min-h-full flex flex-col p-5 max-w-md mx-auto w-full">
         {/* Header */}
-        <header className="flex items-center justify-between mb-8 pt-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBack}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-all"
-              aria-label="Back"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <div>
-              <h1 className="text-2xl font-light tracking-tight text-zinc-900 dark:text-white">
-                {t.calendar?.title || 'Calendar'}
-              </h1>
-              <p className="text-zinc-500 dark:text-zinc-600 text-xs">
-                {t.calendar?.goalLabel || 'Daily Goal:'} {dailyFocusGoalMinutes}{t.common?.minutes || 'min'}
-              </p>
-            </div>
+        <header className="flex items-center gap-4 mb-6 pt-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="w-10 h-10 flex items-center justify-center rounded-full transition-all"
+            style={{
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-secondary)'
+            }}
+            aria-label="Back"
+          >
+            <ArrowLeft size={18} style={{ color: 'var(--text-secondary)' }} />
+          </button>
+          <div>
+            <h1 className="text-xl font-medium" style={{ color: 'var(--text-primary)' }}>
+              {t.calendar?.title || 'Calendar'}
+            </h1>
+            <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+              {t.calendar?.goalLabel || 'Daily Goal:'} {dailyFocusGoalMinutes}{t.common?.minutes || 'min'}
+            </p>
           </div>
         </header>
 
-        {/* Content - Scrollable */}
-        <div className="flex-1 pb-8 overflow-y-auto">
+        {/* Content */}
+        <div className="flex-1 pb-8">
           <ActivityCalendar />
         </div>
       </div>

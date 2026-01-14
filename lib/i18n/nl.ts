@@ -104,6 +104,8 @@ export const nl: Translation = {
     minForBreak: 'min voor pauze',
     minNeededForBreak: 'min nodig voor pauze',
     planned: 'gepland',
+    claimBreak: 'Neem Pauze',
+    breakAvailable: 'Pauze Beschikbaar',
   },
 
   // Task Switcher
@@ -294,6 +296,7 @@ export const nl: Translation = {
   common: {
     minutes: 'min',
     slide: 'Schuif',
+    close: 'Sluiten',
   },
   pip: {
     openPip: 'Zwevende timer openen',
@@ -559,17 +562,23 @@ export const nl: Translation = {
     subtitle: 'Volg je dagelijkse focusvoortgang',
     goalLabel: 'Dagelijks Doel:',
     daysCompleted: 'dagen voltooid',
-    totalFocused: 'Totaal gefocust',
+    daysLabel: 'Dagen',
+    totalFocused: 'Totaal',
     goalCompletion: 'Doelvoortgang',
+    average: 'Gem',
     previousMonth: 'Vorige maand',
     nextMonth: 'Volgende maand',
     today: 'Vandaag',
-    sessions: 'sessies',
+    sessions: 'Sessies',
     complete: 'voltooid',
     noActivity: 'Geen activiteit',
+    partial: 'Deels',
+    goalReached: '100%+',
     someProgress: 'Enige voortgang',
     halfwayThere: 'Halverwege',
     goalComplete: 'Doel behaald',
+    focused: 'Gefocust',
+    ofGoal: 'Van doel',
   },
 };
 

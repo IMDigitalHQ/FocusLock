@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap, AlertCircle, Frown, Grid3X3, Timer } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Clock, Target, Calendar, Zap, AlertCircle, Frown, Grid3X3, Timer, Flame } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { InsightCard } from '../ui/InsightCard';
 import { FocusHeatmap } from '../ui/FocusHeatmap';
@@ -177,44 +177,48 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       {(streaks.currentDailyStreak > 0 || streaks.currentCleanStreak > 0 || streaks.longestDailyStreak > 0) && (
         <div className="mb-8">
           <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4">{t.streaks.currentStreak}</h2>
-          <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
-            <StreakDisplay
-              dailyStreak={streaks.currentDailyStreak}
-              cleanStreak={streaks.currentCleanStreak}
-              variant="full"
-              showLabels={true}
-            />
-          </div>
+          <StreakDisplay
+            dailyStreak={streaks.currentDailyStreak}
+            cleanStreak={streaks.currentCleanStreak}
+            variant="full"
+            showLabels={true}
+          />
 
           {/* Longest Streaks */}
           {(streaks.longestDailyStreak > streaks.currentDailyStreak || streaks.longestCleanStreak > streaks.currentCleanStreak) && (
-            <div className="mt-3 bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-5">
-              <div className="text-[10px] text-zinc-500 mb-3 uppercase tracking-widest font-mono">{t.streaks.longestDailyStreak}</div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500/10">
-                    <div className="text-lg font-light tabular-nums text-orange-500">
-                      {streaks.longestDailyStreak}
+            <>
+              <h2 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-4 mt-8">{t.streaks.longestDailyStreak}</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-4 hover:border-zinc-700/50 transition-colors">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="text-zinc-500">
+                      <Flame size={16} />
                     </div>
+                    <span className="text-zinc-500 text-[10px] uppercase tracking-widest font-mono">
+                      {t.streaks.dailyStreak}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-xs text-zinc-500">{t.streaks.dailyStreak}</div>
-                    <div className="text-xs text-zinc-600">{t.streaks.daysInARow}</div>
+                  <div className="text-3xl font-light font-mono tabular-nums text-zinc-100">
+                    {streaks.longestDailyStreak}
                   </div>
+                  <div className="text-xs text-zinc-600 mt-1">{t.streaks.daysInARow}</div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500/10">
-                    <div className="text-lg font-light tabular-nums text-blue-500">
-                      {streaks.longestCleanStreak}
+                <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 rounded-2xl p-4 hover:border-zinc-700/50 transition-colors">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="text-zinc-500">
+                      <Zap size={16} />
                     </div>
+                    <span className="text-zinc-500 text-[10px] uppercase tracking-widest font-mono">
+                      {t.streaks.cleanSessionStreak}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-xs text-zinc-500">{t.streaks.cleanSessionStreak}</div>
-                    <div className="text-xs text-zinc-600">{t.streaks.sessionsInARow}</div>
+                  <div className="text-3xl font-light font-mono tabular-nums text-zinc-100">
+                    {streaks.longestCleanStreak}
                   </div>
+                  <div className="text-xs text-zinc-600 mt-1">{t.streaks.sessionsInARow}</div>
                 </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

@@ -46,6 +46,11 @@ const GlobalEvents: React.FC = () => {
 const App: React.FC = () => {
   const { showThoughtReview, sessionThoughtsToReview, dismissThoughtReview } = useStore();
 
+  // Debug: log when state changes
+  useEffect(() => {
+    console.log('ThoughtReview State:', { showThoughtReview, thoughtsCount: sessionThoughtsToReview.length });
+  }, [showThoughtReview, sessionThoughtsToReview]);
+
   return (
     <>
       <SEOHeader />

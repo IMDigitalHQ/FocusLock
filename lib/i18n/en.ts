@@ -102,6 +102,8 @@ export const en = {
     minForBreak: 'min for break',
     minNeededForBreak: 'min needed for break',
     planned: 'planned',
+    claimBreak: 'Claim Break',
+    breakAvailable: 'Break Available',
   },
 
   // Task Switcher
@@ -292,6 +294,7 @@ export const en = {
   common: {
     minutes: 'min',
     slide: 'Slide',
+    close: 'Close',
   },
   pip: {
     openPip: 'Open floating timer',
@@ -558,17 +561,23 @@ export const en = {
     subtitle: 'Track your daily focus progress',
     goalLabel: 'Daily Goal:',
     daysCompleted: 'days completed',
-    totalFocused: 'Total focused',
+    daysLabel: 'Days',
+    totalFocused: 'Total',
     goalCompletion: 'Goal completion',
+    average: 'Avg',
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     today: 'Today',
-    sessions: 'sessions',
+    sessions: 'Sessions',
     complete: 'complete',
     noActivity: 'No activity',
+    partial: 'Partial',
+    goalReached: '100%+',
     someProgress: 'Some progress',
     halfwayThere: 'Halfway there',
     goalComplete: 'Goal complete',
+    focused: 'Focused',
+    ofGoal: 'Of goal',
   },
 };
 

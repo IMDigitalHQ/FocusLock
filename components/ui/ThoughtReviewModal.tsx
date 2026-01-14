@@ -31,11 +31,9 @@ export const ThoughtReviewModal: React.FC<ThoughtReviewModalProps> = ({ isOpen, 
         onClose();
     };
 
-    if (!isOpen || thoughts.length === 0) return null;
-
     return (
         <AnimatePresence>
-            {isOpen && (
+            {isOpen && thoughts.length > 0 && (
                 <>
                     {/* Backdrop */}
                     <motion.div

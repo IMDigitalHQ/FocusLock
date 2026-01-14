@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../../store';
 import { Task } from '../../types';
 import { SliderButton } from '../ui/SliderButton';
-import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield, Clock, Volume2, VolumeX, Music, PictureInPicture2, RefreshCw } from 'lucide-react';
+import { Lock, Zap, CheckCircle2, Unlock, AlertCircle, Layers, Shield, Clock, Volume2, VolumeX, Music, PictureInPicture2, RefreshCw, Coffee } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocale } from '../../hooks/useLocale';
 import { usePictureInPicture } from '../../hooks/usePictureInPicture';
@@ -40,6 +40,8 @@ const LockScreen: React.FC = () => {
     switchTask,
     wakeLockEnabled,
     screenDimmerEnabled,
+    breakClaimedDuringSession,
+    claimBreak,
   } = useStore();
   const { t } = useLocale();
 
@@ -1101,6 +1103,29 @@ const LockScreen: React.FC = () => {
 
       {/* Bottom Actions */}
       <div className="z-10 w-full space-y-4">
+        {/* Claim Break Button - Show when break is earned and not yet claimed */}
+        {passedThreshold && !breakClaimedDuringSession && !isShortTask && (
+          <motion.button
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            type="button"
+            onClick={() => {
+              setTimeout(() => {
+                claimBreak();
+              }, 0);
+            }}
+            className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl font-medium transition-all hover:scale-[1.02] active:scale-[0.98]"
+            style={{
+              backgroundColor: 'rgba(249, 115, 22, 0.15)',
+              border: '1px solid rgba(249, 115, 22, 0.3)',
+              color: '#f97316',
+            }}
+          >
+            <Coffee size={20} />
+            <span>{t?.lockScreen?.claimBreak || 'Claim Break'}</span>
+          </motion.button>
+        )}
+
         {/* Adjust button styling based on 'short task' status to lower importance */}
         <SliderButton
           key={`${activeTask.id}-${currentSessionId}`}

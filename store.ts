@@ -164,6 +164,7 @@ export const useStore = create<AppState>()(
       wakeLockEnabled: true, // Default: enabled
       showThoughtReview: false,
       sessionThoughtsToReview: [],
+      breakClaimedDuringSession: false, // Track if user claimed their break mid-session
 
       // Progressive Strictness System
       focusIntegrityLevel: 0,
@@ -356,13 +357,23 @@ export const useStore = create<AppState>()(
         }
 
         // 10. Determine Next State
-        if (rewardMs > 0) {
-          // Earned a break
-          
+        // Check if break was already claimed during this session
+        const breakAlreadyClaimed = state.breakClaimedDuringSession;
+
+        if (rewardMs > 0 && !breakAlreadyClaimed) {
+          // Earned a break and hasn't claimed it yet - go to UNLOCKED
+
           // Check if there are unreviewed thoughts from this session
           const sessionThoughts = state.thoughtDumps.filter(
             (t) => t.sessionId === state.currentSessionId && !t.reviewed
           );
+
+          console.log('[ThoughtReview] Session completed with break:', {
+            sessionId: state.currentSessionId,
+            totalThoughts: state.thoughtDumps.length,
+            sessionThoughts: sessionThoughts.length,
+            willShowPopup: sessionThoughts.length > 0
+          });
 
           const newState = {
             tasks: updatedTasks,
@@ -376,6 +387,7 @@ export const useStore = create<AppState>()(
             streaks: updatedStreaks,
             showThoughtReview: sessionThoughts.length > 0,
             sessionThoughtsToReview: sessionThoughts,
+            breakClaimedDuringSession: false, // Reset for next session
           };
 
           set(newState);
@@ -426,17 +438,25 @@ export const useStore = create<AppState>()(
             }
           }
         } else {
-          // No break earned (too short)
+          // No break earned (too short) OR break was already claimed during session
           // Check if there are more tasks to do (exclude completed tasks and subtasks)
           const remainingTasks = updatedTasks.filter(t => !t.completedAt && !t.isSubtask);
 
           if (remainingTasks.length === 0) {
             // No more tasks - exit to dashboard
-            
+
             // Check if there are unreviewed thoughts from this session
             const sessionThoughts = state.thoughtDumps.filter(
               (t) => t.sessionId === state.currentSessionId && !t.reviewed
             );
+
+            console.log('[ThoughtReview] Session completed without break (or break already claimed):', {
+              sessionId: state.currentSessionId,
+              totalThoughts: state.thoughtDumps.length,
+              sessionThoughts: sessionThoughts.length,
+              willShowPopup: sessionThoughts.length > 0,
+              breakAlreadyClaimed
+            });
 
             const newState = {
               tasks: updatedTasks,
@@ -450,6 +470,7 @@ export const useStore = create<AppState>()(
               streaks: updatedStreaks,
               showThoughtReview: sessionThoughts.length > 0,
               sessionThoughtsToReview: sessionThoughts,
+              breakClaimedDuringSession: false, // Reset for next session
             };
 
             set(newState);
@@ -457,7 +478,7 @@ export const useStore = create<AppState>()(
             // Device Feedback - Task complete, no more tasks
             const durationMin = Math.floor(sessionDurationMs / 60000);
             notify(
-              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, false)
+              NOTIFICATIONS.TASK_COMPLETE(`${durationMin}m`, breakAlreadyClaimed)
             ).catch(() => { });
 
             // Cleanup device features (wake lock, fullscreen) - with delay to ensure UI renders first
@@ -588,6 +609,7 @@ export const useStore = create<AppState>()(
             currentSessionId: sessionId,
             currentTaskId: firstTask?.id || null,
             sessions: [...state.sessions, newSession],
+            breakClaimedDuringSession: false, // Reset break claim status for new session
           };
 
           // Setup device features for focus (pass wake lock preference)
@@ -670,6 +692,13 @@ export const useStore = create<AppState>()(
             (t) => t.sessionId === state.currentSessionId && !t.reviewed
           );
 
+          console.log('[ThoughtReview] Session breached:', {
+            sessionId: state.currentSessionId,
+            totalThoughts: state.thoughtDumps.length,
+            sessionThoughts: sessionThoughts.length,
+            willShowPopup: sessionThoughts.length > 0
+          });
+
           // Set state to BREACHED
           set({
             mode: AppMode.BREACHED,
@@ -739,6 +768,13 @@ export const useStore = create<AppState>()(
         const sessionThoughts = state.thoughtDumps.filter(
           (t) => t.sessionId === state.currentSessionId && !t.reviewed
         );
+
+        console.log('[ThoughtReview] Emergency exit:', {
+          sessionId: state.currentSessionId,
+          totalThoughts: state.thoughtDumps.length,
+          sessionThoughts: sessionThoughts.length,
+          willShowPopup: sessionThoughts.length > 0
+        });
 
         const newState = {
           sessions: updatedSessions,
@@ -1482,6 +1518,73 @@ export const useStore = create<AppState>()(
         set({ showThoughtReview: false, sessionThoughtsToReview: [] });
       },
 
+      // --- Break Claiming Actions ---
+
+      claimBreak: () => {
+        const state = get();
+        const notify = get().notifyIfEnabled;
+
+        // Only allow claiming if in LOCKED mode and break hasn't been claimed yet
+        if (state.mode !== AppMode.LOCKED || state.breakClaimedDuringSession) {
+          return;
+        }
+
+        const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
+        if (!currentSession) return;
+
+        const now = Date.now();
+        const sessionDurationMs = now - currentSession.startTime;
+
+        // Get strictness config to check if user has earned a break
+        const strictnessConfig = getStrictnessConfig(state.focusIntegrityLevel);
+        const wasSuccessful = isSessionSuccessful(sessionDurationMs, strictnessConfig);
+
+        if (!wasSuccessful) {
+          // Not enough time focused yet
+          return;
+        }
+
+        // Calculate reward
+        const rewardMs = calculateReward(sessionDurationMs, strictnessConfig);
+        if (rewardMs <= 0) return;
+
+        // Mark break as claimed
+        set({ breakClaimedDuringSession: true });
+
+        // Switch to UNLOCKED mode with the earned break time
+        const newState = {
+          mode: AppMode.UNLOCKED,
+          unlockEndTime: now + rewardMs,
+          lastFocusDuration: sessionDurationMs,
+          // Keep session running - don't end it yet
+        };
+
+        set(newState);
+
+        // Device Feedback - Break Earned
+        triggerHaptic(HAPTIC_PATTERNS.BREAK_EARNED);
+        const breakMin = Math.floor(rewardMs / 60000);
+        notify(NOTIFICATIONS.BREAK_STARTED(`${breakMin}m`)).catch(() => { });
+
+        // Cleanup device features for break
+        setTimeout(() => {
+          cleanupDeviceAfterFocus().catch(() => { });
+        }, 100);
+
+        // Persist to IndexedDB
+        db.saveAppState({
+          mode: newState.mode,
+          unlockEndTime: newState.unlockEndTime,
+          lastFocusDuration: newState.lastFocusDuration,
+        }).catch(() => { });
+
+        // Update focus room if in a room
+        if (focusRoomService.isInRoom()) {
+          const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
+          focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime, null);
+        }
+      },
+
       // --- Focus Coach Actions ---
 
       showCoachMessage: async (moment) => {
@@ -1583,6 +1686,11 @@ export const useStore = create<AppState>()(
     {
       name: 'focus-lock-storage',
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => {
+        // Exclude transient UI state from persistence
+        const { showThoughtReview, sessionThoughtsToReview, currentCoachMessage, ...persistedState } = state;
+        return persistedState;
+      },
     }
   )
 );
