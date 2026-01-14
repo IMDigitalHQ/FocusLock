@@ -585,24 +585,26 @@ const Dashboard: React.FC = () => {
                                   </span>
                                 )}
                                 {isMe && (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleSubtaskInput(task.id)}
-                                    className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-zinc-300 transition-colors"
-                                    aria-label="Add subtask"
-                                    title={t.dashboard.addSubtask}
-                                  >
-                                    <Layers size={12} />
-                                  </button>
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleSubtaskInput(task.id)}
+                                      className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-zinc-300 transition-colors"
+                                      aria-label="Add subtask"
+                                      title={t.dashboard.addSubtask}
+                                    >
+                                      <Layers size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => focusRoomService.removeSharedTask(task.id)}
+                                      className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 transition-colors"
+                                      aria-label="Remove task"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => focusRoomService.removeSharedTask(task.id)}
-                                  className="w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 transition-colors"
-                                  aria-label="Remove task"
-                                >
-                                  <X size={12} />
-                                </button>
                               </div>
                             </div>
 

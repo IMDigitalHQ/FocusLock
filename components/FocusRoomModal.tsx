@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Users, Copy, Check, Loader2, Wifi, WifiOff, Crown, Zap, Coffee, UserPlus, LogOut, ChevronRight, ChevronLeft } from 'lucide-react';
+import { X, Users, Copy, Check, Loader2, Wifi, WifiOff, Crown, Zap, Coffee, UserPlus, LogOut, ChevronRight, ChevronLeft, Share2 } from 'lucide-react';
 import { useLocale } from '../hooks/useLocale';
 import { focusRoomService, FocusRoom, Participant } from '../lib/focusRooms';
 
@@ -31,6 +31,7 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+    const [shared, setShared] = useState(false);
 
     const currentRoom = externalRoom !== undefined ? externalRoom : internalRoom;
     const participants = externalParticipants !== undefined ? externalParticipants : internalParticipants;
@@ -42,6 +43,36 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         const storedName = localStorage.getItem('focuslock-username');
         if (storedName) {
             setUserName(storedName);
+        }
+
+        // Check for room code in URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlRoomCode = urlParams.get('room');
+        if (urlRoomCode && urlRoomCode.length === 6) {
+            // Set room code and switch to join view
+            setRoomCode(formatRoomCode(urlRoomCode));
+            setView('join');
+            
+            // Auto-join if user already has a name
+            if (storedName && storedName.trim()) {
+                // Small delay to let the view render
+                setTimeout(() => {
+                    const cleanCode = urlRoomCode.trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
+                    if (cleanCode.length === 6) {
+                        setConnectionStatus('connecting');
+                        focusRoomService.joinRoom(cleanCode, storedName.trim())
+                            .then(() => {
+                                setConnectionStatus('connected');
+                                // Clean URL
+                                window.history.replaceState({}, '', window.location.pathname);
+                            })
+                            .catch(() => {
+                                setConnectionStatus('error');
+                                setError('Could not connect to room');
+                            });
+                    }
+                }, 100);
+            }
         }
     }, []);
 
@@ -151,6 +182,46 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         }
     }, [currentRoom]);
 
+    const handleShareRoom = useCallback(async () => {
+        if (!currentRoom?.code) return;
+
+        const shareUrl = `${window.location.origin}${window.location.pathname}?room=${currentRoom.code}`;
+        const shareData = {
+            title: 'Join my Focus Room',
+            text: `Join me in FocusLock! Use code: ${formatRoomCode(currentRoom.code)}`,
+            url: shareUrl,
+        };
+
+        try {
+            if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+                await navigator.share(shareData);
+                setShared(true);
+                setTimeout(() => setShared(false), 2000);
+            } else {
+                // Fallback: copy link to clipboard
+                await navigator.clipboard.writeText(shareUrl);
+                setShared(true);
+                setTimeout(() => setShared(false), 2000);
+            }
+        } catch (err) {
+            // Fallback: copy link to clipboard
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                setShared(true);
+                setTimeout(() => setShared(false), 2000);
+            } catch (clipErr) {
+                const input = document.createElement('input');
+                input.value = shareUrl;
+                document.body.appendChild(input);
+                input.select();
+                document.execCommand('copy');
+                document.body.removeChild(input);
+                setShared(true);
+                setTimeout(() => setShared(false), 2000);
+            }
+        }
+    }, [currentRoom]);
+
     const formatRoomCode = (code: string): string => {
         const clean = code.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
         if (clean.length <= 3) return clean;
@@ -180,8 +251,8 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
             const secs = remaining % 60;
             return {
                 label: `${mins}:${secs.toString().padStart(2, '0')}`,
-                color: '#3b82f6',
-                bgColor: 'rgba(59, 130, 246, 0.15)',
+                color: '#f97316',
+                bgColor: 'rgba(249, 115, 22, 0.15)',
                 icon: Coffee,
             };
         }
@@ -294,19 +365,35 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                                                 >
                                                     {formatRoomCode(currentRoom.code)}
                                                 </span>
-                                                <button
-                                                    onClick={handleCopyCode}
-                                                    className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all"
-                                                    style={{
-                                                        backgroundColor: copied ? 'rgba(34, 197, 94, 0.2)' : 'var(--bg-tertiary)',
-                                                        color: copied ? '#22c55e' : 'var(--text-secondary)',
-                                                    }}
-                                                >
-                                                    {copied ? <Check size={16} /> : <Copy size={16} />}
-                                                    <span className="text-xs font-medium">
-                                                        {copied ? t.focusRooms?.copied || 'Copied!' : t.focusRooms?.copyCode || 'Copy'}
-                                                    </span>
-                                                </button>
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        onClick={handleShareRoom}
+                                                        className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all"
+                                                        style={{
+                                                            backgroundColor: shared ? 'rgba(59, 130, 246, 0.2)' : 'var(--bg-tertiary)',
+                                                            color: shared ? '#3b82f6' : 'var(--text-secondary)',
+                                                        }}
+                                                        title={t.focusRooms?.shareRoom || 'Share room'}
+                                                    >
+                                                        {shared ? <Check size={16} /> : <Share2 size={16} />}
+                                                        <span className="text-xs font-medium">
+                                                            {shared ? t.focusRooms?.shared || 'Shared!' : t.focusRooms?.share || 'Share'}
+                                                        </span>
+                                                    </button>
+                                                    <button
+                                                        onClick={handleCopyCode}
+                                                        className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all"
+                                                        style={{
+                                                            backgroundColor: copied ? 'rgba(34, 197, 94, 0.2)' : 'var(--bg-tertiary)',
+                                                            color: copied ? '#22c55e' : 'var(--text-secondary)',
+                                                        }}
+                                                    >
+                                                        {copied ? <Check size={16} /> : <Copy size={16} />}
+                                                        <span className="text-xs font-medium">
+                                                            {copied ? t.focusRooms?.copied || 'Copied!' : t.focusRooms?.copyCode || 'Copy'}
+                                                        </span>
+                                                    </button>
+                                                </div>
                                             </div>
                                         </div>
 
@@ -368,7 +455,11 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                                                                             </span>
                                                                         )}
                                                                     </div>
-                                                                    {participant.tasksCompleted > 0 && (
+                                                                    {participant.currentTaskTitle && participant.isFocusing ? (
+                                                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                                                            {participant.currentTaskTitle}
+                                                                        </p>
+                                                                    ) : participant.tasksCompleted > 0 && (
                                                                         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                                                                             {participant.tasksCompleted} {t.focusRooms?.tasksCompleted || 'tasks'}
                                                                         </p>

@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Users } from 'lucide-react';
 import { useLocale } from '../../hooks/useLocale';
 import { Participant } from '../../lib/focusRooms';
@@ -11,19 +11,28 @@ interface FocusRoomBadgeProps {
 
 export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, onClick }) => {
     const { t } = useLocale();
+    const [now, setNow] = useState(Date.now());
+
+    // Update every second to keep resting/focusing counts accurate
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setNow(Date.now());
+        }, 1000);
+        return () => clearInterval(interval);
+    }, []);
 
     const focusingCount = participants.filter(p => p.isFocusing).length;
-    const restingCount = participants.filter(p => !p.isFocusing && p.unlockEndTime && p.unlockEndTime > Date.now()).length;
+    const restingCount = participants.filter(p => !p.isFocusing && p.unlockEndTime && p.unlockEndTime > now).length;
 
     const getParticipantColor = (p: Participant) => {
         if (p.isFocusing) return '#22c55e'; // green for focusing
-        if (p.unlockEndTime && p.unlockEndTime > Date.now()) return '#3b82f6'; // blue for resting
+        if (p.unlockEndTime && p.unlockEndTime > now) return '#f97316'; // orange for resting
         return 'var(--bg-tertiary)'; // default for idle
     };
 
     const getParticipantTextColor = (p: Participant) => {
         if (p.isFocusing) return 'white';
-        if (p.unlockEndTime && p.unlockEndTime > Date.now()) return 'white';
+        if (p.unlockEndTime && p.unlockEndTime > now) return 'white';
         return 'var(--text-secondary)';
     };
 
@@ -69,26 +78,30 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
                             style={{ zIndex: 3 - i }}
                         >
                             {/* Pulse ring for focusing participants */}
-                            {isFocusing && (
-                                <motion.div
-                                    className="absolute inset-0 rounded-full"
-                                    style={{
-                                        backgroundColor: '#22c55e',
-                                        margin: '-2px',
-                                        width: 'calc(100% + 4px)',
-                                        height: 'calc(100% + 4px)',
-                                    }}
-                                    animate={{
-                                        opacity: [0.6, 0.2, 0.6],
-                                        scale: [1, 1.15, 1],
-                                    }}
-                                    transition={{
-                                        duration: 2,
-                                        repeat: Infinity,
-                                        ease: 'easeInOut',
-                                    }}
-                                />
-                            )}
+                            <AnimatePresence>
+                                {isFocusing && (
+                                    <motion.div
+                                        className="absolute inset-0 rounded-full"
+                                        style={{
+                                            backgroundColor: '#22c55e',
+                                            margin: '-2px',
+                                            width: 'calc(100% + 4px)',
+                                            height: 'calc(100% + 4px)',
+                                        }}
+                                        initial={{ opacity: 0, scale: 1 }}
+                                        animate={{
+                                            opacity: [0.6, 0.2, 0.6],
+                                            scale: [1, 1.15, 1],
+                                        }}
+                                        exit={{ opacity: 0, scale: 0.9 }}
+                                        transition={{
+                                            duration: 2,
+                                            repeat: Infinity,
+                                            ease: 'easeInOut',
+                                        }}
+                                    />
+                                )}
+                            </AnimatePresence>
                             {/* Avatar circle */}
                             <div
                                 className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold border-2 relative"

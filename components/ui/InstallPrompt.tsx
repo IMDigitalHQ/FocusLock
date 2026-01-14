@@ -69,14 +69,14 @@ export const InstallPrompt: React.FC = () => {
     <AnimatePresence>
       {isVisible && (
         <>
-          {/* Bottom Banner (no backdrop) */}
+          {/* Top Banner (no backdrop) */}
           <motion.div
-            initial={{ opacity: 0, y: 100 }}
+            initial={{ opacity: 0, y: -100 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 100 }}
+            exit={{ opacity: 0, y: -100 }}
             transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed bottom-0 left-0 right-0 z-40 p-4"
-            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 1rem))' }}
+            className="fixed top-0 left-0 right-0 z-40 p-4"
+            style={{ paddingTop: 'max(1rem, env(safe-area-inset-top, 1rem))' }}
           >
             <div className="bg-zinc-900/98 backdrop-blur-md border border-zinc-800 p-4 rounded-2xl shadow-2xl shadow-black/50 flex flex-col gap-3 w-full max-w-md mx-auto">
 

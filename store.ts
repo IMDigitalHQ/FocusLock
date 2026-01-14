@@ -162,6 +162,8 @@ export const useStore = create<AppState>()(
       unlockEndTime: null,
       lastFocusDuration: null,
       wakeLockEnabled: true, // Default: enabled
+      showThoughtReview: false,
+      sessionThoughtsToReview: [],
 
       // Progressive Strictness System
       focusIntegrityLevel: 0,
@@ -356,6 +358,12 @@ export const useStore = create<AppState>()(
         // 10. Determine Next State
         if (rewardMs > 0) {
           // Earned a break
+          
+          // Check if there are unreviewed thoughts from this session
+          const sessionThoughts = state.thoughtDumps.filter(
+            (t) => t.sessionId === state.currentSessionId && !t.reviewed
+          );
+
           const newState = {
             tasks: updatedTasks,
             sessions: updatedSessions,
@@ -366,6 +374,8 @@ export const useStore = create<AppState>()(
             focusIntegrityLevel: newIntegrityLevel,
             consecutiveSuccesses: newConsecutiveSuccesses,
             streaks: updatedStreaks,
+            showThoughtReview: sessionThoughts.length > 0,
+            sessionThoughtsToReview: sessionThoughts,
           };
 
           set(newState);
@@ -401,7 +411,7 @@ export const useStore = create<AppState>()(
           // Update focus room if in a room
           if (focusRoomService.isInRoom()) {
             const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-            focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime);
+            focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime, null);
             // Remove the completed task from shared tasks
             const completedTask = state.tasks.find(t => t.id === id);
             if (completedTask) {
@@ -422,6 +432,12 @@ export const useStore = create<AppState>()(
 
           if (remainingTasks.length === 0) {
             // No more tasks - exit to dashboard
+            
+            // Check if there are unreviewed thoughts from this session
+            const sessionThoughts = state.thoughtDumps.filter(
+              (t) => t.sessionId === state.currentSessionId && !t.reviewed
+            );
+
             const newState = {
               tasks: updatedTasks,
               sessions: updatedSessions,
@@ -432,6 +448,8 @@ export const useStore = create<AppState>()(
               focusIntegrityLevel: newIntegrityLevel,
               consecutiveSuccesses: newConsecutiveSuccesses,
               streaks: updatedStreaks,
+              showThoughtReview: sessionThoughts.length > 0,
+              sessionThoughtsToReview: sessionThoughts,
             };
 
             set(newState);
@@ -462,7 +480,7 @@ export const useStore = create<AppState>()(
             // Update focus room if in a room
             if (focusRoomService.isInRoom()) {
               const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-              focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+              focusRoomService.updateFocusState(false, null, tasksCompleted, null, null);
               // Remove the completed task from shared tasks
               const completedTask = state.tasks.find(t => t.id === id);
               if (completedTask) {
@@ -495,6 +513,7 @@ export const useStore = create<AppState>()(
               sessions: [...updatedSessions, newSession],
               mode: AppMode.LOCKED,
               currentSessionId: newSessionId,
+              currentTaskId: updatedTasks.find(t => !t.completedAt && !t.parentTaskId)?.id || null,
               lastFocusDuration: sessionDurationMs,
               focusIntegrityLevel: newIntegrityLevel,
               consecutiveSuccesses: newConsecutiveSuccesses,
@@ -523,7 +542,8 @@ export const useStore = create<AppState>()(
             // Update focus room if in a room - still locked, new session started
             if (focusRoomService.isInRoom()) {
               const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-              focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null);
+              const nextTask = updatedTasks.find(t => t.id === newState.currentTaskId);
+              focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null, nextTask?.title || null);
               // Remove the completed task from shared tasks
               const completedTask = state.tasks.find(t => t.id === id);
               if (completedTask) {
@@ -591,7 +611,7 @@ export const useStore = create<AppState>()(
 
           // Update focus room if in a room
           if (focusRoomService.isInRoom()) {
-            focusRoomService.updateFocusState(true, newSession.startTime, 0, null);
+            focusRoomService.updateFocusState(true, newSession.startTime, 0, null, firstTask?.title || null);
           }
 
           return newState;
@@ -645,6 +665,11 @@ export const useStore = create<AppState>()(
           // Reset clean session streak (breach breaks the streak)
           const updatedStreaks = resetCleanStreak(state.streaks);
 
+          // Check if there are unreviewed thoughts from this session
+          const sessionThoughts = state.thoughtDumps.filter(
+            (t) => t.sessionId === state.currentSessionId && !t.reviewed
+          );
+
           // Set state to BREACHED
           set({
             mode: AppMode.BREACHED,
@@ -653,6 +678,8 @@ export const useStore = create<AppState>()(
             cooldownEndTime,
             lastBreachTime: now,
             streaks: updatedStreaks,
+            showThoughtReview: sessionThoughts.length > 0,
+            sessionThoughtsToReview: sessionThoughts,
           });
 
           // Save updated sessions to database
@@ -674,7 +701,7 @@ export const useStore = create<AppState>()(
           // Notify Focus Room participants about the breach and update focus state
           if (focusRoomService.isInRoom()) {
             const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
-            focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+            focusRoomService.updateFocusState(false, null, tasksCompleted, null, null);
             focusRoomService.broadcastSessionBreached();
           }
         }
@@ -708,6 +735,11 @@ export const useStore = create<AppState>()(
         // Set cooldown if required by new strictness level
         const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
 
+        // Check if there are unreviewed thoughts from this session
+        const sessionThoughts = state.thoughtDumps.filter(
+          (t) => t.sessionId === state.currentSessionId && !t.reviewed
+        );
+
         const newState = {
           sessions: updatedSessions,
           mode: AppMode.IDLE,
@@ -717,6 +749,8 @@ export const useStore = create<AppState>()(
           focusIntegrityLevel: newIntegrityLevel,
           consecutiveSuccesses: 0, // Reset on failure
           cooldownEndTime,
+          showThoughtReview: sessionThoughts.length > 0,
+          sessionThoughtsToReview: sessionThoughts,
         };
 
         set(newState);
@@ -724,7 +758,7 @@ export const useStore = create<AppState>()(
         // Update focus room - no longer focusing (emergency exit)
         if (focusRoomService.isInRoom()) {
           const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
-          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null, null);
         }
 
         // Cleanup device features - with delay to ensure UI renders first
@@ -846,7 +880,7 @@ export const useStore = create<AppState>()(
         // Update focus room - no longer focusing
         if (focusRoomService.isInRoom()) {
           const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
-          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null, null);
         }
 
         // Cleanup device features when exiting to dashboard - with delay to ensure UI renders first
@@ -947,7 +981,7 @@ export const useStore = create<AppState>()(
         // Update focus room - no longer focusing, and notify about early finish
         if (focusRoomService.isInRoom()) {
           const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null, null);
           focusRoomService.broadcastSessionFinishedEarly();
           // Remove the completed task from shared tasks
           const completedTask = state.tasks.find(t => t.id === taskId);
@@ -1442,6 +1476,10 @@ export const useStore = create<AppState>()(
         const targetSession = sessionId || state.currentSessionId;
         if (!targetSession) return [];
         return state.thoughtDumps.filter((t) => t.sessionId === targetSession);
+      },
+
+      dismissThoughtReview: () => {
+        set({ showThoughtReview: false, sessionThoughtsToReview: [] });
       },
 
       // --- Focus Coach Actions ---

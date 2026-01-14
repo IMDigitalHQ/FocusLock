@@ -18,6 +18,7 @@ export interface Participant {
     tasksCompleted: number;
     lastSeen: number;
     unlockEndTime: number | null;
+    currentTaskTitle?: string | null;
 }
 
 export interface SharedTask {
@@ -54,6 +55,7 @@ export interface RoomMessage {
         focusStartTime?: number | null;
         tasksCompleted?: number;
         unlockEndTime?: number | null;
+        currentTaskTitle?: string | null;
         participants?: Participant[];
         room?: FocusRoom;
         // Task sharing
@@ -122,6 +124,9 @@ class FocusRoomService {
     private heartbeatInterval: number | null = null;
     private readonly HEARTBEAT_INTERVAL_MS = 5000;
     private readonly PARTICIPANT_TIMEOUT_MS = 15000;
+    
+    private syncPollInterval: number | null = null;
+    private readonly SYNC_POLL_INTERVAL_MS = 3000; // Poll for sync every 3 seconds
     
     private reconnectAttempts = 0;
     private readonly MAX_RECONNECT_ATTEMPTS = 3;
@@ -414,6 +419,7 @@ class FocusRoomService {
                         clearTimeout(timeout);
                         this.currentRoom = msg.payload.room;
                         this.startHeartbeat();
+                        this.startSyncPoll(hostPeerId); // Start polling for updates
                         this.saveRoomState();
                         this.connectionCallback?.('connected');
                         this.roomCallback?.(this.currentRoom, this.currentRoom.participants);
@@ -452,13 +458,14 @@ class FocusRoomService {
     /**
      * Update local focus state and broadcast to room
      */
-    updateFocusState(isFocusing: boolean, focusStartTime: number | null, tasksCompleted: number, unlockEndTime: number | null = null): void {
+    updateFocusState(isFocusing: boolean, focusStartTime: number | null, tasksCompleted: number, unlockEndTime: number | null = null, currentTaskTitle: string | null = null): void {
         if (!this.localParticipant || !this.currentRoom) return;
 
         this.localParticipant.isFocusing = isFocusing;
         this.localParticipant.focusStartTime = focusStartTime;
         this.localParticipant.tasksCompleted = tasksCompleted;
         this.localParticipant.unlockEndTime = unlockEndTime;
+        this.localParticipant.currentTaskTitle = currentTaskTitle;
         this.localParticipant.lastSeen = Date.now();
 
         // Update in room participants list
@@ -477,6 +484,7 @@ class FocusRoomService {
                 focusStartTime,
                 tasksCompleted,
                 unlockEndTime,
+                currentTaskTitle,
             },
             timestamp: Date.now(),
         });
@@ -946,6 +954,9 @@ class FocusRoomService {
             if ('unlockEndTime' in msg.payload) {
                 participant.unlockEndTime = msg.payload.unlockEndTime!;
             }
+            if ('currentTaskTitle' in msg.payload) {
+                participant.currentTaskTitle = msg.payload.currentTaskTitle!;
+            }
             participant.lastSeen = Date.now();
         }
 
@@ -1163,8 +1174,30 @@ class FocusRoomService {
                     this.broadcastRoomSync();
                     this.roomCallback?.(this.currentRoom, this.currentRoom.participants);
                 }
+                
+                // Host broadcasts full room sync periodically to ensure all clients stay in sync
+                this.broadcastRoomSync();
             }
         }, this.HEARTBEAT_INTERVAL_MS);
+    }
+
+    private startSyncPoll(hostPeerId: string): void {
+        if (this.syncPollInterval || this.isHost) return; // Only non-hosts poll
+
+        this.syncPollInterval = window.setInterval(() => {
+            if (!this.currentRoom) return;
+
+            // Request sync from host
+            const hostConn = this.connections.get(hostPeerId);
+            if (hostConn) {
+                this.sendMessage(hostConn, {
+                    type: 'sync_request',
+                    senderId: this.localParticipant!.id,
+                    senderName: this.localParticipant!.name,
+                    timestamp: Date.now(),
+                });
+            }
+        }, this.SYNC_POLL_INTERVAL_MS);
     }
 
     private cleanup(): void {
@@ -1185,6 +1218,11 @@ class FocusRoomService {
         if (this.heartbeatInterval) {
             clearInterval(this.heartbeatInterval);
             this.heartbeatInterval = null;
+        }
+
+        if (this.syncPollInterval) {
+            clearInterval(this.syncPollInterval);
+            this.syncPollInterval = null;
         }
 
         this.connections.forEach((conn) => {

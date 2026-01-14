@@ -328,6 +328,10 @@ export const nl: Translation = {
     tooltip: 'Leg snel een gedachte vast',
     save: 'Opslaan',
     hint: 'Druk op Enter of klik Opslaan',
+    toReview: 'te beoordelen',
+    allReviewed: 'Allemaal beoordeeld',
+    reviewMessage: 'Hier zijn de gedachten die je hebt vastgelegd tijdens je sessie. Beoordeel ze en markeer als klaar.',
+    allDone: 'Klaar',
   },
 
   completedTasks: {
@@ -515,6 +519,9 @@ export const nl: Translation = {
     shareCode: 'Deel deze code met vrienden:',
     copyCode: 'Kopieer',
     copied: 'Gekopieerd!',
+    share: 'Deel',
+    shared: 'Gedeeld!',
+    shareRoom: 'Deel kamer',
     roomActive: 'Kamer Actief',
     focusingCount: '{n} aan het focussen',
     restingCount: '{n} aan het rusten',

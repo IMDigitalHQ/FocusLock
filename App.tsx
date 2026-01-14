@@ -6,6 +6,7 @@ import { useTheme } from './hooks/useTheme';
 import { initializeIntegrityMonitoring } from './lib/integrity';
 import { UpdateBanner } from './components/ui/UpdateBanner';
 import { UpdatedNotification } from './components/ui/UpdatedNotification';
+import { ThoughtReviewModal } from './components/ui/ThoughtReviewModal';
 
 /**
  * Global event handlers and integrity monitoring
@@ -43,12 +44,19 @@ const GlobalEvents: React.FC = () => {
 }
 
 const App: React.FC = () => {
+  const { showThoughtReview, sessionThoughtsToReview, dismissThoughtReview } = useStore();
+
   return (
     <>
       <SEOHeader />
       <GlobalEvents />
       <UpdateBanner />
       <UpdatedNotification />
+      <ThoughtReviewModal
+        isOpen={showThoughtReview}
+        onClose={dismissThoughtReview}
+        thoughts={sessionThoughtsToReview}
+      />
       <FocusGuard />
     </>
   );

@@ -326,6 +326,10 @@ export const en = {
     tooltip: 'Quick capture a thought',
     save: 'Save',
     hint: 'Press Enter or click Save',
+    toReview: 'to review',
+    allReviewed: 'All reviewed',
+    reviewMessage: 'Here are the thoughts you captured during your session. Review them and mark as done.',
+    allDone: 'All Done',
   },
 
   // Completed Tasks
@@ -514,6 +518,9 @@ export const en = {
     shareCode: 'Share this code with friends:',
     copyCode: 'Copy',
     copied: 'Copied!',
+    share: 'Share',
+    shared: 'Shared!',
+    shareRoom: 'Share room',
     roomActive: 'Room Active',
     focusingCount: '{n} focusing',
     restingCount: '{n} resting',

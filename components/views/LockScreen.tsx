@@ -209,7 +209,7 @@ const LockScreen: React.FC = () => {
     // Update function that always calculates exact elapsed time
     const updateTime = () => {
       // Always calculate from the actual start time to prevent drift/jumping
-      const elapsed = Date.now() - currentSession.startTime;
+      const elapsed = Math.max(0, Date.now() - currentSession.startTime);
       setElapsedMs(elapsed);
 
       // Update PiP window if open
@@ -299,23 +299,21 @@ const LockScreen: React.FC = () => {
 
   // Background music control
   useEffect(() => {
-    if (musicEnabled) {
+    // Set initial track selection but don't auto-play
+    if (musicEnabled && !selectedTrackId) {
       const tracks = backgroundMusic.getTracks();
       if (tracks.length > 0) {
-        const trackToPlay = selectedTrackId || tracks[0].id;
-        backgroundMusic.play(trackToPlay, musicVolume).catch(() => { });
-        setIsPlaying(true);
-        if (!selectedTrackId) setSelectedTrackId(trackToPlay);
+        setSelectedTrackId(tracks[0].id);
       }
     }
 
     // Cleanup: fade out music when session ends
     return () => {
-      if (musicEnabled) {
+      if (musicEnabled && isPlaying) {
         backgroundMusic.fadeOut(1000).catch(() => { });
       }
     };
-  }, [musicEnabled]);
+  }, [musicEnabled, selectedTrackId, isPlaying]);
 
   // Track audio progress for seek bar and time display
   useEffect(() => {
@@ -405,7 +403,8 @@ const LockScreen: React.FC = () => {
   const allSubtasksCompleted = !hasSubtasks || subtasks.every(st => st.completedAt);
 
   // Get all available tasks to switch to (exclude completed tasks and subtasks, and current task)
-  const availableTasks = tasks.filter(t => !t.completedAt && !t.isSubtask && t.id !== activeTask?.id);
+  // When in a focus room, disable task switching to prevent switching to personal tasks
+  const availableTasks = isInRoom ? [] : tasks.filter(t => !t.completedAt && !t.isSubtask && t.id !== activeTask?.id);
 
   const handleSwitchTask = (taskId: string) => {
     switchTask(taskId);
@@ -1030,7 +1029,7 @@ const LockScreen: React.FC = () => {
               <h2 className="text-lg text-zinc-500 font-light text-center max-w-[80%]">
                 {activeTask.title}
               </h2>
-              {availableTasks.length > 0 && (
+              {availableTasks.length > 0 && !isInRoom && (
                 <button
                   type="button"
                   onClick={() => setShowTaskSwitcher(true)}

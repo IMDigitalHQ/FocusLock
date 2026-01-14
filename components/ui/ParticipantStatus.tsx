@@ -72,7 +72,7 @@ export const ParticipantStatus: React.FC<ParticipantStatusProps> = ({
         } else if (isResting && participant.unlockEndTime) {
           const remaining = participant.unlockEndTime - now;
           statusLabel = formatDuration(remaining);
-          statusColor = 'text-blue-400';
+          statusColor = 'text-orange-500';
           StatusIcon = Coffee;
         }
 
@@ -89,7 +89,7 @@ export const ParticipantStatus: React.FC<ParticipantStatusProps> = ({
                 isFocusing
                   ? 'border-green-500/30 bg-green-500/10 text-green-400'
                   : isResting
-                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-400'
+                  ? 'border-orange-500/30 bg-orange-500/10 text-orange-500'
                   : 'border-zinc-800 bg-zinc-900/50 text-zinc-600'
               }`}>
                 {participant.name.charAt(0).toUpperCase()}

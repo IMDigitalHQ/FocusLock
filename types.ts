@@ -150,12 +150,15 @@ export interface AppState {
 
   // Capture & Release (Thought Dump) - State
   thoughtDumps: ThoughtDump[];
+  showThoughtReview: boolean;
+  sessionThoughtsToReview: ThoughtDump[];
 
   // Capture & Release Actions
   addThoughtDump: (content: string) => void;
   markThoughtReviewed: (id: string) => void;
   clearReviewedThoughts: () => void;
   getSessionThoughts: (sessionId?: string) => ThoughtDump[];
+  dismissThoughtReview: () => void;
 
   // Focus Coach Actions
   showCoachMessage: (moment: 'start' | 'during' | 'end' | 'break') => Promise<void>;
