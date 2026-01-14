@@ -18,11 +18,15 @@
     <title>Focus Lock - Deep Work Focus Timer | Premium Productivity App</title>
     <meta name="title" content="Focus Lock - Deep Work Focus Timer | Premium Productivity App" />
     <meta name="description" content="Achieve deep focus with Focus Lock. No distractions, no escape. Science-based focus timer that helps you get real work done. Free Progressive Web App for maximum productivity." />
-    <meta name="keywords" content="focus timer, pomodoro timer, deep work, productivity app, focus app, concentration timer, block distractions, time management, work focus, study timer, productivity, focus session, focuslock" />
+    <meta name="keywords" content="focus app, focus timer, pomodoro timer, deep work app, productivity app, concentration timer, block distractions, time management, work focus, study timer, productivity tool, focus session, distraction blocker, focuslock" />
     <meta name="author" content="Focus Lock" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="language" content="Dutch, English" />
     <meta name="revisit-after" content="7 days" />
+    <meta name="google-site-verification" content="" />
+    <meta name="msvalidate.01" content="" />
+    <meta property="article:published_time" content="2024-01-10T00:00:00Z" />
+    <meta property="article:modified_time" content="2026-01-14T00:00:00Z" />
 
     <!-- Canonical URL -->
     <link rel="canonical" href="https://focuslock.nl/" />
@@ -37,20 +41,25 @@
     <meta property="og:url" content="https://focuslock.nl/" />
     <meta property="og:title" content="Focus Lock - Deep Work Focus Timer | Premium Productivity App" />
     <meta property="og:description" content="Achieve deep focus with Focus Lock. No distractions, no escape. Science-based focus timer that helps you get real work done. Free Progressive Web App." />
-    <meta property="og:image" content="https://focuslock.nl/favicon.svg" />
-    <meta property="og:image:type" content="image/svg+xml" />
+    <meta property="og:image" content="https://focuslock.nl/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Focus Lock - Deep Focus Timer Interface" />
     <meta property="og:site_name" content="Focus Lock" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="nl_NL" />
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://focuslock.nl/" />
     <meta name="twitter:title" content="Focus Lock - Deep Work Focus Timer" />
     <meta name="twitter:description" content="Achieve deep focus with Focus Lock. No distractions, no escape. Science-based focus timer for maximum productivity." />
-    <meta name="twitter:image" content="https://focuslock.nl/favicon.svg" />
+    <meta name="twitter:image" content="https://focuslock.nl/twitter-image.png" />
+    <meta name="twitter:image:width" content="1200" />
+    <meta name="twitter:image:height" content="675" />
     <meta name="twitter:image:alt" content="Focus Lock App Interface" />
+    <meta name="twitter:creator" content="@focuslock" />
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -76,13 +85,14 @@
       "name": "Focus Lock",
       "alternateName": "Focus Lock - Deep Work Timer",
       "url": "https://focuslock.nl",
-      "description": "Premium focus timer app that promotes deep concentration by actively limiting distractions. Science-based system for productive work.",
+      "description": "Premium focus timer app that promotes deep concentration by actively limiting distractions. Science-based system for productive work sessions.",
       "applicationCategory": "ProductivityApplication",
-      "operatingSystem": "Any (Progressive Web App)",
+      "operatingSystem": "Any (Progressive Web App - Works on all browsers)",
       "offers": {
         "@type": "Offer",
         "price": "0",
-        "priceCurrency": "EUR"
+        "priceCurrency": "EUR",
+        "url": "https://focuslock.nl"
       },
       "aggregateRating": {
         "@type": "AggregateRating",
@@ -92,25 +102,89 @@
         "worstRating": "1"
       },
       "screenshot": "https://focuslock.nl/screenshot.png",
+      "image": "https://focuslock.nl/og-image.png",
       "featureList": [
-        "Task-based focus sessions",
-        "Automatic break calculation (30% of focus time)",
-        "Breach detection for escape attempts",
-        "Offline-first PWA architecture",
-        "Privacy-first: no tracking, all data local",
-        "Focus statistics and streak insights",
-        "Emergency exit with reflection time"
+        "Task-based focus sessions with automatic time management",
+        "Non-interruptible focus lock system",
+        "Intelligent break calculation (30% of focus time, max 20 minutes)",
+        "Breach detection and emergency mode for escape attempts",
+        "Offline-first PWA architecture with full offline support",
+        "Privacy-first design: no tracking, no external data collection, all data stored locally",
+        "Focus session statistics and streak tracking insights",
+        "Emergency exit with reflection time requirement",
+        "Multi-language support (English, Dutch)",
+        "Dark mode interface optimized for focus"
       ],
-      "browserRequirements": "Requires JavaScript. Requires HTML5.",
-      "softwareVersion": "2.0.0",
+      "browserRequirements": "Requires JavaScript. Requires HTML5. Requires service worker support.",
+      "softwareVersion": "2.0.31",
       "datePublished": "2024-01-10",
-      "dateModified": "2026-01-10",
+      "dateModified": "2026-01-14",
       "inLanguage": ["en", "nl"],
       "author": {
         "@type": "Organization",
         "name": "Focus Lock",
         "url": "https://focuslock.nl"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "IMDigital",
+        "url": "https://imdigital.nl"
+      },
+      "mainEntity": {
+        "@type": "SoftwareApplication",
+        "name": "Focus Lock",
+        "applicationCategory": "Productivity"
       }
+    }
+    </script>
+
+    <!-- FAQPage Schema for better Google snippets -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Focus Lock?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Focus Lock is a premium Progressive Web App designed to help users achieve deep focus by actively limiting distractions. Once activated, focus mode cannot be easily disabled until the session is complete."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does Focus Lock work?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Focus Lock activates an anti-interruptible focus session where you set a task and work duration. The app cannot be closed easily and tracks your session. After completing your task, you earn calculated break time (30% of focus duration, max 20 minutes)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Focus Lock free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, Focus Lock is completely free. It's a Progressive Web App with no subscriptions or premium features."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Focus Lock work offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, Focus Lock is offline-first. Once loaded, it works completely offline with full functionality. All data is stored locally on your device."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is my data private?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Absolutely. Focus Lock is privacy-first with no tracking, no external data collection, and no analytics sharing. All your focus data is stored only on your device."
+          }
+        }
+      ]
     }
     </script>
 
@@ -120,12 +194,14 @@
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "Focus Lock",
-      "applicationCategory": "Productivity",
-      "operatingSystem": "Web Browser, iOS, Android",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Web (Progressive Web App)",
       "offers": {
         "@type": "Offer",
         "price": "0"
-      }
+      },
+      "downloadUrl": "https://focuslock.nl",
+      "image": "https://focuslock.nl/og-image.png"
     }
     </script>
     

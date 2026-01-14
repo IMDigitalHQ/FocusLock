@@ -178,6 +178,7 @@ export const useStore = create<AppState>()(
       notificationsEnabled: false, // Disabled by default - user must grant permission
       screenDimmerEnabled: true, // Default: enabled when wake lock is on
       dailyFocusGoalMinutes: 60, // Default: 1 hour daily goal
+      userTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone, // Auto-detect user's timezone
 
       // Focus Patterns
       dismissedInsights: [],
@@ -401,6 +402,18 @@ export const useStore = create<AppState>()(
           if (focusRoomService.isInRoom()) {
             const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
             focusRoomService.updateFocusState(false, null, tasksCompleted, newState.unlockEndTime);
+            // Remove the completed task from shared tasks
+            const completedTask = state.tasks.find(t => t.id === id);
+            if (completedTask) {
+              const sharedTasks = focusRoomService.getAllSharedTasks();
+              const matchingSharedTask = sharedTasks.find(st =>
+                st.title === completedTask.title &&
+                st.assignedTo === focusRoomService.getLocalParticipant()?.id
+              );
+              if (matchingSharedTask) {
+                focusRoomService.removeSharedTask(matchingSharedTask.id);
+              }
+            }
           }
         } else {
           // No break earned (too short)
@@ -450,6 +463,18 @@ export const useStore = create<AppState>()(
             if (focusRoomService.isInRoom()) {
               const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
               focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+              // Remove the completed task from shared tasks
+              const completedTask = state.tasks.find(t => t.id === id);
+              if (completedTask) {
+                const sharedTasks = focusRoomService.getAllSharedTasks();
+                const matchingSharedTask = sharedTasks.find(st =>
+                  st.title === completedTask.title &&
+                  st.assignedTo === focusRoomService.getLocalParticipant()?.id
+                );
+                if (matchingSharedTask) {
+                  focusRoomService.removeSharedTask(matchingSharedTask.id);
+                }
+              }
             }
 
             // Check for pending updates
@@ -499,6 +524,18 @@ export const useStore = create<AppState>()(
             if (focusRoomService.isInRoom()) {
               const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
               focusRoomService.updateFocusState(true, newSession.startTime, tasksCompleted, null);
+              // Remove the completed task from shared tasks
+              const completedTask = state.tasks.find(t => t.id === id);
+              if (completedTask) {
+                const sharedTasks = focusRoomService.getAllSharedTasks();
+                const matchingSharedTask = sharedTasks.find(st =>
+                  st.title === completedTask.title &&
+                  st.assignedTo === focusRoomService.getLocalParticipant()?.id
+                );
+                if (matchingSharedTask) {
+                  focusRoomService.removeSharedTask(matchingSharedTask.id);
+                }
+              }
             }
           }
         }
@@ -633,6 +670,13 @@ export const useStore = create<AppState>()(
           get().notifyIfEnabled(
             NOTIFICATIONS.BREACH_DETECTED()
           ).catch(() => { });
+
+          // Notify Focus Room participants about the breach and update focus state
+          if (focusRoomService.isInRoom()) {
+            const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
+            focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+            focusRoomService.broadcastSessionBreached();
+          }
         }
       },
 
@@ -676,6 +720,12 @@ export const useStore = create<AppState>()(
         };
 
         set(newState);
+
+        // Update focus room - no longer focusing (emergency exit)
+        if (focusRoomService.isInRoom()) {
+          const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+        }
 
         // Cleanup device features - with delay to ensure UI renders first
         setTimeout(() => {
@@ -781,6 +831,9 @@ export const useStore = create<AppState>()(
       },
 
       exitToDashboard: () => {
+        const state = get();
+        const currentSession = state.sessions.find(s => s.id === state.currentSessionId);
+
         const newState = {
           mode: AppMode.IDLE,
           currentSessionId: null,
@@ -789,6 +842,12 @@ export const useStore = create<AppState>()(
         };
 
         set(newState);
+
+        // Update focus room - no longer focusing
+        if (focusRoomService.isInRoom()) {
+          const tasksCompleted = currentSession ? currentSession.tasksCompleted : 0;
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+        }
 
         // Cleanup device features when exiting to dashboard - with delay to ensure UI renders first
         setTimeout(() => {
@@ -885,6 +944,25 @@ export const useStore = create<AppState>()(
 
         set(newState);
 
+        // Update focus room - no longer focusing, and notify about early finish
+        if (focusRoomService.isInRoom()) {
+          const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
+          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
+          focusRoomService.broadcastSessionFinishedEarly();
+          // Remove the completed task from shared tasks
+          const completedTask = state.tasks.find(t => t.id === taskId);
+          if (completedTask) {
+            const sharedTasks = focusRoomService.getAllSharedTasks();
+            const matchingSharedTask = sharedTasks.find(st =>
+              st.title === completedTask.title &&
+              st.assignedTo === focusRoomService.getLocalParticipant()?.id
+            );
+            if (matchingSharedTask) {
+              focusRoomService.removeSharedTask(matchingSharedTask.id);
+            }
+          }
+        }
+
         // Device Feedback
         triggerHaptic(HAPTIC_PATTERNS.TASK_COMPLETE);
         const durationMin = Math.floor(sessionDurationMs / 60000);
@@ -912,12 +990,6 @@ export const useStore = create<AppState>()(
 
         // Check for pending updates
         checkPendingUpdate();
-
-        // Update focus room if in a room
-        if (focusRoomService.isInRoom()) {
-          const tasksCompleted = currentSession ? currentSession.tasksCompleted + 1 : 1;
-          focusRoomService.updateFocusState(false, null, tasksCompleted, null);
-        }
       },
 
       // --- Settings Actions ---
@@ -1093,6 +1165,10 @@ export const useStore = create<AppState>()(
 
       setDailyFocusGoalMinutes: (minutes) => {
         set({ dailyFocusGoalMinutes: minutes });
+      },
+
+      setUserTimezone: (timezone) => {
+        set({ userTimezone: timezone });
       },
 
       // --- Task Chunking Actions ---

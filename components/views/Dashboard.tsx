@@ -120,11 +120,6 @@ const Dashboard: React.FC = () => {
       }
     });
 
-    // Listen for sync focus start from host
-    focusRoomService.onFocusStart(() => {
-      startFocus();
-    });
-
     // Listen for shared tasks - only add to local list if assigned to me
     focusRoomService.onTaskReceived((task) => {
       const localParticipant = focusRoomService.getLocalParticipant();
@@ -132,6 +127,12 @@ const Dashboard: React.FC = () => {
         // This task is for me - add to my local task list
         addTask(task.title, task.durationMinutes);
       }
+    });
+
+    // Listen for session breach from other participants
+    focusRoomService.onSessionBreached((participantName) => {
+      // Show alert when someone breaches their session
+      alert(t.focusRooms?.sessionBreachedBy?.replace('{name}', participantName) || `Session was breached by ${participantName}`);
     });
 
     // Check if already in a room
@@ -144,10 +145,10 @@ const Dashboard: React.FC = () => {
 
     return () => {
       focusRoomService.onRoomUpdate(() => { });
-      focusRoomService.onFocusStart(() => { });
       focusRoomService.onTaskReceived(() => { });
+      focusRoomService.onSessionBreached(() => { });
     };
-  }, [startFocus, addTask]);
+  }, [startFocus, addTask, t]);
 
   // Show strictness icon immediately when level changes
   useEffect(() => {
@@ -491,8 +492,8 @@ const Dashboard: React.FC = () => {
       {isInFocusRoom && sharedTasks.length > 0 && (() => {
         const localId = focusRoomService.getLocalParticipant()?.id;
 
-        // Filter out subtasks - we'll show them nested under parent tasks
-        const parentTasks = sharedTasks.filter(task => !task.isSubtask);
+        // Filter out subtasks (we'll show them nested) and rejected tasks
+        const parentTasks = sharedTasks.filter(task => !task.isSubtask && task.status !== 'rejected');
 
         // Group all parent tasks by assignee (including own tasks)
         const tasksByPerson = parentTasks.reduce((acc, task) => {
@@ -519,12 +520,12 @@ const Dashboard: React.FC = () => {
         );
 
         return (
-          <div className="flex-1 mb-6 overflow-hidden">
+          <div className="flex-1 overflow-y-auto space-y-3 pb-52 no-scrollbar">
             <h3 className="text-zinc-600 text-xs uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
               <Users size={12} />
               {t.focusRooms?.roomTasks || 'Room Tasks'}
             </h3>
-            <div className="space-y-4 overflow-y-auto pr-2 pb-52" style={{ maxHeight: 'calc(100vh - 280px)' }}>
+            <div className="space-y-4">
               {sortedPeople.map(([personId, personData]: [string, PersonData]) => {
                 const { name, isMe, tasks: personTasks } = personData;
                 return (
@@ -600,18 +601,22 @@ const Dashboard: React.FC = () => {
 
                             {/* Show subtasks */}
                             {taskSubtasks.length > 0 && (
-                              <div className="ml-6 pl-3 border-l-2 border-zinc-800 space-y-1">
+                              <div className="ml-4 space-y-1">
                                 {taskSubtasks.map((subtask: typeof taskSubtasks[0]) => {
                                   if (!subtask) return null;
                                   return (
-                                    <div key={subtask.id} className="text-xs text-zinc-600 flex items-center gap-2 group/subtask">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-zinc-800" />
+                                    <div
+                                      key={subtask.id}
+                                      className={`text-xs flex items-center gap-2 group/subtask py-1.5 px-3 rounded-lg ${isMe ? 'bg-zinc-800/60 text-zinc-400' : 'bg-zinc-800/30 text-zinc-500'
+                                        }`}
+                                    >
+                                      <div className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
                                       <span className="flex-1">{subtask.title}</span>
                                       {isMe && (
                                         <button
                                           type="button"
                                           onClick={() => focusRoomService.removeSubtaskFromSharedTask(subtask.id)}
-                                          className="md:opacity-0 md:group-hover/subtask:opacity-100 w-5 h-5 flex items-center justify-center rounded text-zinc-700 hover:text-red-400 active:text-red-500 transition-all touch-manipulation"
+                                          className="md:opacity-0 md:group-hover/subtask:opacity-100 w-5 h-5 flex items-center justify-center rounded text-zinc-600 hover:text-red-400 active:text-red-500 transition-all touch-manipulation"
                                           aria-label={t.dashboard.deleteSubtask}
                                         >
                                           <X size={12} />
@@ -1003,15 +1008,10 @@ const Dashboard: React.FC = () => {
         />
 
         {/* FAB Flower Menu - Only visible on main dashboard, hidden when overlays are active */}
-        {!isAdding && !showSettings && !showInsights && !showCalendar && !showFocusRoom && !showVoiceAssistant && (
+        {!isAdding && !showSettings && !showInsights && !showCalendar && !showFocusRoom && !showVoiceAssistant && !showWalkthrough && (
           <div className="flex justify-center">
             <FloatingActionMenu
-              onStartFocus={() => {
-                if (isInFocusRoom && roomParticipants.length > 1 && focusRoomService.isRoomHost()) {
-                  focusRoomService.startFocusAll();
-                }
-                startFocus();
-              }}
+              onStartFocus={startFocus}
               onAddTask={() => setIsAdding(true)}
               onVoiceAssistant={() => setShowVoiceAssistant(true)}
               onNotifications={() => setShowNotificationPanel(true)}
@@ -1019,12 +1019,8 @@ const Dashboard: React.FC = () => {
               isInCooldown={isInCooldown}
               hasNotifications={actualNotificationCount > 0}
               voiceSupported={voiceSupported}
-              isRoomHost={focusRoomService.isRoomHost()}
-              isInFocusRoom={isInFocusRoom && roomParticipants.length > 1}
-              waitingForHost={isInFocusRoom && roomParticipants.length > 1 && !focusRoomService.isRoomHost()}
+              isInFocusRoom={isInFocusRoom}
               canStartFocus={activeTasks.length > 0 || (isInFocusRoom && sharedTasks.length > 0)}
-              startTogetherLabel={t.focusRooms?.startTogether || 'Start Together'}
-              waitingLabel={t.focusRooms?.waitingForHost || 'Waiting for host...'}
               startFocusLabel={t.dashboard?.startFocusSession || 'Start Focus'}
               cooldownLabel={t.dashboard?.inCooldown || 'In rest period...'}
               noTasksLabel={t.dashboard?.addFirstTask || 'Add a task first'}

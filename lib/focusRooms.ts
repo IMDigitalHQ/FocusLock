@@ -46,7 +46,7 @@ export interface FocusRoom {
 
 export interface RoomMessage {
     type: 'join' | 'leave' | 'focus_update' | 'sync_request' | 'sync_response' | 'heartbeat'
-    | 'share_task' | 'task_response' | 'start_focus_all' | 'focus_started' | 'remove_task' | 'kick' | 'session_breached';
+    | 'share_task' | 'task_response' | 'remove_task' | 'kick' | 'session_breached' | 'session_finished_early';
     senderId: string;
     senderName: string;
     payload?: {
@@ -60,8 +60,6 @@ export interface RoomMessage {
         task?: SharedTask;
         taskId?: string;
         accepted?: boolean;
-        // Sync start
-        startTime?: number;
         // Task removal
         removedTaskId?: string;
         // Kick participant
@@ -73,8 +71,8 @@ export interface RoomMessage {
 type RoomEventCallback = (room: FocusRoom | null, participants: Participant[]) => void;
 type ConnectionCallback = (status: 'connecting' | 'connected' | 'disconnected' | 'error', error?: string) => void;
 type TaskReceivedCallback = (task: SharedTask) => void;
-type FocusStartCallback = (startTime: number) => void;
 type SessionBreachedCallback = (participantName: string) => void;
+type SessionFinishedEarlyCallback = (participantName: string) => void;
 
 // ==================== ROOM CODE GENERATION ====================
 
@@ -118,8 +116,8 @@ class FocusRoomService {
     private roomCallback: RoomEventCallback | null = null;
     private connectionCallback: ConnectionCallback | null = null;
     private taskReceivedCallback: TaskReceivedCallback | null = null;
-    private focusStartCallback: FocusStartCallback | null = null;
     private sessionBreachedCallback: SessionBreachedCallback | null = null;
+    private sessionFinishedEarlyCallback: SessionFinishedEarlyCallback | null = null;
 
     private heartbeatInterval: number | null = null;
     private readonly HEARTBEAT_INTERVAL_MS = 5000;
@@ -441,10 +439,45 @@ class FocusRoomService {
     }
 
     /**
-     * Set callback for when host initiates sync focus start
+     * Set callback for when another participant breaches their session
      */
-    onFocusStart(callback: FocusStartCallback): void {
-        this.focusStartCallback = callback;
+    onSessionBreached(callback: SessionBreachedCallback): void {
+        this.sessionBreachedCallback = callback;
+    }
+
+    /**
+     * Broadcast that local participant has breached their session
+     */
+    broadcastSessionBreached(): void {
+        if (!this.currentRoom || !this.localParticipant) return;
+
+        this.broadcast({
+            type: 'session_breached',
+            senderId: this.localParticipant.id,
+            senderName: this.localParticipant.name,
+            timestamp: Date.now(),
+        });
+    }
+
+    /**
+     * Set callback for when another participant finishes their session early
+     */
+    onSessionFinishedEarly(callback: SessionFinishedEarlyCallback): void {
+        this.sessionFinishedEarlyCallback = callback;
+    }
+
+    /**
+     * Broadcast that local participant has finished their session early
+     */
+    broadcastSessionFinishedEarly(): void {
+        if (!this.currentRoom || !this.localParticipant) return;
+
+        this.broadcast({
+            type: 'session_finished_early',
+            senderId: this.localParticipant.id,
+            senderName: this.localParticipant.name,
+            timestamp: Date.now(),
+        });
     }
 
     /**
@@ -686,28 +719,6 @@ class FocusRoomService {
         return true;
     }
 
-    /**
-     * Start focus for all participants (host only)
-     */
-    startFocusAll(): void {
-        if (!this.currentRoom || !this.localParticipant || !this.isHost) {
-            return;
-        }
-
-        const startTime = Date.now();
-
-        // Broadcast start command
-        this.broadcast({
-            type: 'start_focus_all',
-            senderId: this.localParticipant.id,
-            senderName: this.localParticipant.name,
-            payload: { startTime },
-            timestamp: Date.now(),
-        });
-
-        // Also trigger locally
-        this.focusStartCallback?.(startTime);
-    }
 
     // ==================== PRIVATE METHODS ====================
 
@@ -763,17 +774,17 @@ class FocusRoomService {
             case 'task_response':
                 this.handleTaskResponse(msg);
                 break;
-            case 'start_focus_all':
-                this.handleStartFocusAll(msg);
-                break;
-            case 'focus_started':
-                // Acknowledgment, no action needed
-                break;
             case 'remove_task':
                 this.handleRemoveTask(msg);
                 break;
             case 'kick':
                 this.handleKick(msg);
+                break;
+            case 'session_breached':
+                this.handleSessionBreached(msg);
+                break;
+            case 'session_finished_early':
+                this.handleSessionFinishedEarly(msg);
                 break;
         }
     }
@@ -841,10 +852,19 @@ class FocusRoomService {
 
         const participant = this.currentRoom.participants.find(p => p.id === msg.senderId);
         if (participant) {
-            participant.isFocusing = msg.payload.isFocusing ?? participant.isFocusing;
-            participant.focusStartTime = msg.payload.focusStartTime ?? participant.focusStartTime;
-            participant.tasksCompleted = msg.payload.tasksCompleted ?? participant.tasksCompleted;
-            participant.unlockEndTime = msg.payload.unlockEndTime ?? participant.unlockEndTime;
+            // Use 'in' operator to check if property exists, allowing null values to be set
+            if ('isFocusing' in msg.payload) {
+                participant.isFocusing = msg.payload.isFocusing!;
+            }
+            if ('focusStartTime' in msg.payload) {
+                participant.focusStartTime = msg.payload.focusStartTime!;
+            }
+            if ('tasksCompleted' in msg.payload) {
+                participant.tasksCompleted = msg.payload.tasksCompleted!;
+            }
+            if ('unlockEndTime' in msg.payload) {
+                participant.unlockEndTime = msg.payload.unlockEndTime!;
+            }
             participant.lastSeen = Date.now();
         }
 
@@ -918,6 +938,19 @@ class FocusRoomService {
         const exists = this.currentRoom.sharedTasks.find(t => t.id === task.id);
         if (!exists) {
             this.currentRoom.sharedTasks.push(task);
+
+            // If this is a subtask, update the parent task's subtasks array
+            if (task.isSubtask && task.parentTaskId) {
+                const parentTask = this.currentRoom.sharedTasks.find(t => t.id === task.parentTaskId);
+                if (parentTask) {
+                    if (!parentTask.subtasks) {
+                        parentTask.subtasks = [];
+                    }
+                    if (!parentTask.subtasks.includes(task.id)) {
+                        parentTask.subtasks.push(task.id);
+                    }
+                }
+            }
         }
 
         // If assigned to local participant, trigger callback
@@ -952,11 +985,22 @@ class FocusRoomService {
     private handleRemoveTask(msg: RoomMessage): void {
         if (!this.currentRoom || !msg.payload?.removedTaskId) return;
 
+        const removedTaskId = msg.payload.removedTaskId;
         const taskIndex = this.currentRoom.sharedTasks.findIndex(
-            t => t.id === msg.payload!.removedTaskId
+            t => t.id === removedTaskId
         );
 
         if (taskIndex !== -1) {
+            const removedTask = this.currentRoom.sharedTasks[taskIndex];
+
+            // If this is a subtask, remove it from parent's subtasks array
+            if (removedTask.isSubtask && removedTask.parentTaskId) {
+                const parentTask = this.currentRoom.sharedTasks.find(t => t.id === removedTask.parentTaskId);
+                if (parentTask && parentTask.subtasks) {
+                    parentTask.subtasks = parentTask.subtasks.filter(id => id !== removedTaskId);
+                }
+            }
+
             this.currentRoom.sharedTasks.splice(taskIndex, 1);
         }
 
@@ -968,10 +1012,18 @@ class FocusRoomService {
         this.roomCallback?.(this.currentRoom, this.currentRoom.participants);
     }
 
-    private handleStartFocusAll(msg: RoomMessage): void {
-        if (!msg.payload?.startTime) return;
-        // Trigger the focus start callback (this will start the focus session)
-        this.focusStartCallback?.(msg.payload.startTime);
+    private handleSessionBreached(msg: RoomMessage): void {
+        // Only notify if the sender is not the local participant
+        if (msg.senderId !== this.localParticipant?.id) {
+            this.sessionBreachedCallback?.(msg.senderName);
+        }
+    }
+
+    private handleSessionFinishedEarly(msg: RoomMessage): void {
+        // Only notify if the sender is not the local participant
+        if (msg.senderId !== this.localParticipant?.id) {
+            this.sessionFinishedEarlyCallback?.(msg.senderName);
+        }
     }
 
     private sendMessage(conn: DataConnection, msg: RoomMessage): void {

@@ -15,7 +15,7 @@ import { ActivityRing } from './ActivityRing';
 
 export const ActivityCalendar = () => {
   const { t } = useLocale();
-  const { sessions, dailyFocusGoalMinutes } = useStore();
+  const { sessions, dailyFocusGoalMinutes, userTimezone } = useStore();
   const { locale } = useLocale();
 
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -23,8 +23,8 @@ export const ActivityCalendar = () => {
   const month = currentDate.getMonth();
 
   const calendarData = useMemo(() => {
-    return generateCalendarMonth(year, month, sessions, dailyFocusGoalMinutes);
-  }, [year, month, sessions, dailyFocusGoalMinutes]);
+    return generateCalendarMonth(year, month, sessions, dailyFocusGoalMinutes, userTimezone);
+  }, [year, month, sessions, dailyFocusGoalMinutes, userTimezone]);
 
   const weekDayNames = getWeekDayNames(locale);
   const monthNames = getMonthNames(locale);
@@ -207,15 +207,15 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
 
   return (
     <div className="relative aspect-square flex flex-col items-center pt-0.5 sm:pt-1">
-      {/* Day number - outside and above the ring container */}
-      <div className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center flex-shrink-0 mb-0.5 sm:mb-1 ${
+      {/* Day number - only highlighted for today */}
+      <div className={`flex items-center justify-center flex-shrink-0 mb-0.5 sm:mb-1 ${
         dayData.isToday
-          ? 'bg-white dark:bg-white text-zinc-900'
-          : hasActivity
-          ? 'bg-zinc-800 dark:bg-zinc-800 text-zinc-50'
-          : 'bg-zinc-900 dark:bg-zinc-900 text-zinc-600'
+          ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white dark:bg-white text-zinc-900'
+          : ''
       }`}>
-        <span className="text-xs font-medium tabular-nums">
+        <span className={`text-xs font-medium tabular-nums ${
+          dayData.isToday ? '' : 'text-zinc-600'
+        }`}>
           {dayNumber}
         </span>
       </div>
@@ -236,15 +236,18 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
       >
         <ActivityRing percentage={dayData.percentage} size={32} responsiveSize={{ sm: 40, md: 45 }} />
 
-        {/* Tooltip */}
+        {/* Tooltip - responsive positioning */}
         {showTooltip && hasActivity && (
           <motion.div
             initial={{ opacity: 0, y: 8, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.2 }}
-            className="absolute top-full left-1/2 transform -translate-x-1/2 mt-3 z-20 bg-zinc-800 border border-zinc-700 rounded-2xl p-4 shadow-2xl whitespace-nowrap backdrop-blur-sm"
+            className="absolute top-full left-1/2 transform -translate-x-1/2 mt-3 z-20 bg-zinc-800 border border-zinc-700 rounded-2xl p-4 shadow-2xl backdrop-blur-sm min-w-max"
+            style={{
+              maxWidth: 'calc(100vw - 32px)',
+            }}
           >
-            <div className="text-xs text-zinc-500 mb-2 font-light">{dayData.date}</div>
+            <div className="text-xs text-zinc-500 mb-2 font-light whitespace-nowrap">{dayData.date}</div>
             <div className="text-base font-light text-zinc-50 mb-2">
               <span className="font-mono">{formatMinutes(dayData.totalMinutes)}</span>
               {' '}
@@ -253,11 +256,11 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber }) => {
               </span>
             </div>
             <div className="flex items-center gap-3 text-xs text-zinc-500">
-              <div>
+              <div className="whitespace-nowrap">
                 <span className="font-mono">{dayData.sessionsCount}</span> {t.calendar?.sessions || 'sessions'}
               </div>
-              <div className="w-1 h-1 rounded-full bg-zinc-700" />
-              <div>
+              <div className="w-1 h-1 rounded-full bg-zinc-700 flex-shrink-0" />
+              <div className="whitespace-nowrap">
                 <span className="font-mono">{Math.round(dayData.percentage)}%</span> {t.calendar?.complete || 'complete'}
               </div>
             </div>

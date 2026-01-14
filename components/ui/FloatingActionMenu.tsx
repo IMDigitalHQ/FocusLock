@@ -11,12 +11,8 @@ interface FloatingActionMenuProps {
     isInCooldown?: boolean;
     hasNotifications?: boolean;
     voiceSupported?: boolean;
-    isRoomHost?: boolean;
     isInFocusRoom?: boolean;
-    waitingForHost?: boolean;
     canStartFocus?: boolean;
-    startTogetherLabel?: string;
-    waitingLabel?: string;
     startFocusLabel?: string;
     cooldownLabel?: string;
     noTasksLabel?: string;
@@ -37,12 +33,7 @@ export const FloatingActionMenu: React.FC<FloatingActionMenuProps> = ({
     isInCooldown = false,
     hasNotifications = false,
     voiceSupported = true,
-    isRoomHost = false,
-    isInFocusRoom = false,
-    waitingForHost = false,
     canStartFocus = true,
-    startTogetherLabel = 'Start Together',
-    waitingLabel = 'Waiting...',
     startFocusLabel = 'Start Focus',
     cooldownLabel = 'Resting...',
     noTasksLabel = 'Add a task first',
@@ -56,14 +47,12 @@ export const FloatingActionMenu: React.FC<FloatingActionMenuProps> = ({
     const [isExpanded, setIsExpanded] = useState(false);
 
     // Determine if start focus is disabled
-    const isStartDisabled = isInCooldown || waitingForHost || !canStartFocus;
+    const isStartDisabled = isInCooldown || !canStartFocus;
 
     // Get start focus button text
     const getStartButtonLabel = () => {
         if (isInCooldown) return cooldownLabel;
-        if (waitingForHost) return waitingLabel;
         if (!canStartFocus) return noTasksLabel;
-        if (isInFocusRoom && isRoomHost) return startTogetherLabel;
         return startFocusLabel;
     };
 

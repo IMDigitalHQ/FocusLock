@@ -1,6 +1,44 @@
 import { FocusSession } from '../types';
 
 /**
+ * Helper function: Get today's date in a specific timezone
+ */
+const getTodayInTimezone = (timezone: string): string => {
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  
+  const parts = formatter.formatToParts(new Date());
+  const year = parts.find(p => p.type === 'year')?.value;
+  const month = parts.find(p => p.type === 'month')?.value;
+  const day = parts.find(p => p.type === 'day')?.value;
+  
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Helper function: Get date in specific timezone
+ */
+const getDateInTimezone = (date: Date, timezone: string): string => {
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  
+  const parts = formatter.formatToParts(date);
+  const year = parts.find(p => p.type === 'year')?.value;
+  const month = parts.find(p => p.type === 'month')?.value;
+  const day = parts.find(p => p.type === 'day')?.value;
+  
+  return `${year}-${month}-${day}`;
+};
+
+/**
  * Calendar Day Data
  * Represents a single day's focus activity and goal progress
  */
@@ -35,11 +73,12 @@ export const generateCalendarMonth = (
   year: number,
   month: number,
   sessions: FocusSession[],
-  dailyGoalMinutes: number
+  dailyGoalMinutes: number,
+  userTimezone: string = Intl.DateTimeFormat().resolvedOptions().timeZone
 ): CalendarMonthData => {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = new Date();
-  const todayDateStr = today.toISOString().split('T')[0];
+  // Use timezone-aware today
+  const todayDateStr = getTodayInTimezone(userTimezone);
 
   const days: CalendarDayData[] = [];
   let totalMinutes = 0;
@@ -47,7 +86,8 @@ export const generateCalendarMonth = (
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = new Date(year, month, day);
-    const dateStr = date.toISOString().split('T')[0];
+    // Use timezone-aware date string
+    const dateStr = getDateInTimezone(date, userTimezone);
     const isToday = dateStr === todayDateStr;
 
     // Filter sessions for this specific day

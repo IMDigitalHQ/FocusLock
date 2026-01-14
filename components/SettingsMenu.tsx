@@ -14,6 +14,31 @@ interface SettingsMenuProps {
   onClose?: () => void;
 }
 
+// Common timezones grouped by region
+const COMMON_TIMEZONES = [
+  // Europe
+  { label: '🇳🇱 Amsterdam', value: 'Europe/Amsterdam' },
+  { label: '🇬🇧 London', value: 'Europe/London' },
+  { label: '🇩🇪 Berlin', value: 'Europe/Berlin' },
+  { label: '🇫🇷 Paris', value: 'Europe/Paris' },
+  { label: '🇮🇹 Rome', value: 'Europe/Rome' },
+  { label: '🇪🇸 Madrid', value: 'Europe/Madrid' },
+  // Americas
+  { label: '🇺🇸 New York', value: 'America/New_York' },
+  { label: '🇺🇸 Chicago', value: 'America/Chicago' },
+  { label: '🇺🇸 Denver', value: 'America/Denver' },
+  { label: '🇺🇸 Los Angeles', value: 'America/Los_Angeles' },
+  { label: '🇨🇦 Toronto', value: 'America/Toronto' },
+  { label: '🇧🇷 São Paulo', value: 'America/Sao_Paulo' },
+  // Asia
+  { label: '🇨🇳 Shanghai', value: 'Asia/Shanghai' },
+  { label: '🇯🇵 Tokyo', value: 'Asia/Tokyo' },
+  { label: '🇮🇳 India', value: 'Asia/Kolkata' },
+  { label: '🇸🇬 Singapore', value: 'Asia/Singapore' },
+  { label: '🇦🇺 Sydney', value: 'Australia/Sydney' },
+  { label: '🇳🇿 Auckland', value: 'Pacific/Auckland' },
+];
+
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   onClose: externalOnClose
 }) => {
@@ -95,6 +120,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setScreenDimmerEnabled,
     dailyFocusGoalMinutes,
     setDailyFocusGoalMinutes,
+    userTimezone,
+    setUserTimezone,
   } = useStore();
 
   // PWA update detection
@@ -326,6 +353,43 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-600 text-center">
               {Math.floor(dailyFocusGoalMinutes / 60)}h {dailyFocusGoalMinutes % 60}m {t.settings.perDay}
             </div>
+          </div>
+        </div>
+
+        {/* Timezone Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-500 dark:text-zinc-600">
+            {t.settings?.timezone || 'Timezone'}
+          </h3>
+          <select
+            value={userTimezone}
+            onChange={(e) => setUserTimezone(e.target.value)}
+            className="w-full px-4 py-3 rounded-2xl border bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100 transition-all"
+          >
+            <optgroup label="Europe">
+              {COMMON_TIMEZONES.filter(tz => tz.value.startsWith('Europe/') || tz.value.startsWith('GMT')).map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Americas">
+              {COMMON_TIMEZONES.filter(tz => tz.value.startsWith('America/')).map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Asia & Pacific">
+              {COMMON_TIMEZONES.filter(tz => (tz.value.startsWith('Asia/') || tz.value.startsWith('Australia/') || tz.value.startsWith('Pacific/'))).map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+          <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-600 text-center">
+            {t.settings?.timezoneDescription || 'Your calendar will use this timezone to determine "today"'}
           </div>
         </div>
 

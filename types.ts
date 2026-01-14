@@ -77,6 +77,7 @@ export interface AppState {
   notificationsEnabled: boolean; // Push notifications for focus sessions
   screenDimmerEnabled: boolean; // Screen dimmer for lock screen (saves battery)
   dailyFocusGoalMinutes: number; // Daily focus session goal in minutes (default: 60)
+  userTimezone: string; // IANA timezone (e.g., 'Europe/Amsterdam', 'America/New_York')
 
   // Focus Patterns - insights (shown 1-2 at a time)
   dismissedInsights: string[]; // IDs of insights user has dismissed
@@ -118,6 +119,7 @@ export interface AppState {
   setNotificationsEnabled: (enabled: boolean) => void;
   setScreenDimmerEnabled: (enabled: boolean) => void;
   setDailyFocusGoalMinutes: (minutes: number) => void;
+  setUserTimezone: (timezone: string) => void;
 
   // Task Chunking Actions
   generateSubtasks: (taskId: string, subtaskTitles: string[]) => void;

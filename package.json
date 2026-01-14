@@ -1,7 +1,7 @@
 {
   "name": "focus-lock",
   "private": true,
-  "version": "2.0.29",
+  "version": "2.0.31",
   "type": "module",
   "scripts": {
     "dev": "concurrently \"vite\" \"cd server && npm start\"",

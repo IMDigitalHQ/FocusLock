@@ -16,7 +16,7 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
     const restingCount = participants.filter(p => !p.isFocusing && p.unlockEndTime && p.unlockEndTime > Date.now()).length;
 
     const getParticipantColor = (p: Participant) => {
-        if (p.isFocusing) return 'var(--accent)'; // green for focusing
+        if (p.isFocusing) return '#22c55e'; // green for focusing
         if (p.unlockEndTime && p.unlockEndTime > Date.now()) return '#3b82f6'; // blue for resting
         return 'var(--bg-tertiary)'; // default for idle
     };
@@ -59,27 +59,59 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
             </div>
             {/* Participant Avatars */}
             <div className="flex -space-x-2 ml-1">
-                {participants.slice(0, 3).map((p, i) => (
-                    <div
-                        key={p.id}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold border-2"
-                        style={{
-                            backgroundColor: getParticipantColor(p),
-                            color: getParticipantTextColor(p),
-                            borderColor: 'var(--bg-secondary)',
-                            zIndex: 3 - i,
-                        }}
-                    >
-                        {p.name.charAt(0).toUpperCase()}
-                    </div>
-                ))}
+                {participants.slice(0, 3).map((p, i) => {
+                    const isFocusing = p.isFocusing;
+
+                    return (
+                        <div
+                            key={p.id}
+                            className="relative"
+                            style={{ zIndex: 3 - i }}
+                        >
+                            {/* Pulse ring for focusing participants */}
+                            {isFocusing && (
+                                <motion.div
+                                    className="absolute inset-0 rounded-full"
+                                    style={{
+                                        backgroundColor: '#22c55e',
+                                        margin: '-2px',
+                                        width: 'calc(100% + 4px)',
+                                        height: 'calc(100% + 4px)',
+                                    }}
+                                    animate={{
+                                        opacity: [0.6, 0.2, 0.6],
+                                        scale: [1, 1.15, 1],
+                                    }}
+                                    transition={{
+                                        duration: 2,
+                                        repeat: Infinity,
+                                        ease: 'easeInOut',
+                                    }}
+                                />
+                            )}
+                            {/* Avatar circle */}
+                            <div
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold border-2 relative"
+                                style={{
+                                    backgroundColor: getParticipantColor(p),
+                                    color: getParticipantTextColor(p),
+                                    borderColor: isFocusing ? '#22c55e' : 'var(--bg-secondary)',
+                                    boxShadow: isFocusing ? '0 0 8px rgba(34, 197, 94, 0.5)' : 'none',
+                                }}
+                            >
+                                {p.name.charAt(0).toUpperCase()}
+                            </div>
+                        </div>
+                    );
+                })}
                 {participants.length > 3 && (
                     <div
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium border-2"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium border-2 relative"
                         style={{
                             backgroundColor: 'var(--bg-tertiary)',
                             color: 'var(--text-secondary)',
                             borderColor: 'var(--bg-secondary)',
+                            zIndex: 0,
                         }}
                     >
                         +{participants.length - 3}

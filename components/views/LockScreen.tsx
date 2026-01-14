@@ -14,6 +14,8 @@ import { SubtaskList } from '../ui/SubtaskList';
 import { backgroundMusic } from '../../lib/backgroundMusic';
 import { PickupReminder } from '../ui/PickupReminder';
 import { ThoughtDumpInput } from '../ui/ThoughtDumpInput';
+import { ParticipantStatus } from '../ui/ParticipantStatus';
+import { focusRoomService } from '../../lib/focusRooms';
 
 const LockScreen: React.FC = () => {
   const {
@@ -39,6 +41,11 @@ const LockScreen: React.FC = () => {
     screenDimmerEnabled,
   } = useStore();
   const { t } = useLocale();
+
+  // Focus Room state
+  const [roomParticipants, setRoomParticipants] = useState<import('../../lib/focusRooms').Participant[]>([]);
+  const isInRoom = focusRoomService.isInRoom();
+  const localParticipant = focusRoomService.getLocalParticipant();
 
   // Find the active task based on currentTaskId
   const activeTask = currentTaskId
@@ -94,6 +101,68 @@ const LockScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasSubtasks, subtaskIds, tasks]);
 
+  // Sync room participants and detect focus state changes
+  useEffect(() => {
+    if (!isInRoom) return;
+
+    let previousParticipants: typeof roomParticipants = [];
+
+    // Helper to show notification
+    const showNotification = (message: string, tag: string) => {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Focus Lock', {
+          body: message,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          tag,
+        });
+      }
+    };
+
+    focusRoomService.onRoomUpdate((room, participants) => {
+      // Detect focus state changes (only for start focusing - other events use explicit callbacks)
+      participants.forEach((p) => {
+        if (p.id === localParticipant?.id) return; // Skip self
+
+        const prev = previousParticipants.find(prev => prev.id === p.id);
+
+        if (prev && !prev.isFocusing && p.isFocusing) {
+          // Participant started focusing - show notification
+          const message = `${p.name} ${t.focusRooms?.startedFocusing || 'started focusing'}`;
+          showNotification(message, `focus-start-${p.id}`);
+        }
+        // Note: stopped focusing is handled by explicit callbacks (breach, early finish, or normal completion)
+      });
+
+      previousParticipants = participants;
+      setRoomParticipants(participants);
+    });
+
+    // Handle session breached by another participant
+    focusRoomService.onSessionBreached((participantName) => {
+      const message = `${participantName} ${t.focusRooms?.stoppedEarly || 'stopped focusing early'}`;
+      showNotification(message, `focus-breach-${participantName}`);
+    });
+
+    // Handle session finished early by another participant
+    focusRoomService.onSessionFinishedEarly((participantName) => {
+      const message = `${participantName} ${t.focusRooms?.finishedSession || 'finished their session'}`;
+      showNotification(message, `focus-early-${participantName}`);
+    });
+
+    // Initial sync
+    const room = focusRoomService.getRoom();
+    if (room) {
+      previousParticipants = room.participants;
+      setRoomParticipants(room.participants);
+    }
+
+    return () => {
+      focusRoomService.onRoomUpdate(() => { });
+      focusRoomService.onSessionBreached(() => { });
+      focusRoomService.onSessionFinishedEarly(() => { });
+    };
+  }, [isInRoom, localParticipant, t]);
 
   useEffect(() => {
     if (!currentSession) return;
@@ -942,6 +1011,16 @@ const LockScreen: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Focus Room Participants - Show when in a room with others */}
+        {isInRoom && localParticipant && roomParticipants.length > 1 && (
+          <div className="w-full max-w-sm">
+            <ParticipantStatus
+              participants={roomParticipants}
+              localParticipantId={localParticipant.id}
+            />
+          </div>
+        )}
 
         {/* Subtask List (if task has subtasks) - Always visible when task has subtasks */}
         {hasSubtasks && activeTask && (

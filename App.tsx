@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { FocusGuard } from './components/FocusGuard';
+import { SEOHeader } from './components/SEOHeader';
 import { useStore } from './store';
 import { useTheme } from './hooks/useTheme';
 import { initializeIntegrityMonitoring } from './lib/integrity';
@@ -44,6 +45,7 @@ const GlobalEvents: React.FC = () => {
 const App: React.FC = () => {
   return (
     <>
+      <SEOHeader />
       <GlobalEvents />
       <UpdateBanner />
       <UpdatedNotification />

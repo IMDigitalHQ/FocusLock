@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Users, Plus, LogIn, Copy, Check, Loader2, Wifi, WifiOff, Crown, Play } from 'lucide-react';
+import { X, Users, Copy, Check, Loader2, Wifi, WifiOff, Crown, Zap, Coffee, UserPlus, LogOut, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useLocale } from '../hooks/useLocale';
 import { focusRoomService, FocusRoom, Participant } from '../lib/focusRooms';
 
@@ -8,12 +8,11 @@ interface FocusRoomModalProps {
     isOpen: boolean;
     onClose: () => void;
     onStartFocus?: () => void;
-    // External state from Dashboard (to avoid callback conflicts)
     externalRoom?: FocusRoom | null;
     externalParticipants?: Participant[];
 }
 
-type Tab = 'create' | 'join';
+type View = 'menu' | 'create' | 'join';
 type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error';
 
 export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
@@ -24,7 +23,7 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     externalParticipants
 }) => {
     const { t } = useLocale();
-    const [activeTab, setActiveTab] = useState<Tab>('create');
+    const [view, setView] = useState<View>('menu');
     const [userName, setUserName] = useState('');
     const [roomCode, setRoomCode] = useState('');
     const [internalRoom, setInternalRoom] = useState<FocusRoom | null>(null);
@@ -33,15 +32,12 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
 
-    // Use external state if provided, otherwise use internal
     const currentRoom = externalRoom !== undefined ? externalRoom : internalRoom;
     const participants = externalParticipants !== undefined ? externalParticipants : internalParticipants;
 
-    // Setters that update internal state
     const setCurrentRoom = setInternalRoom;
     const setParticipants = setInternalParticipants;
 
-    // Retrieve stored name from localStorage
     useEffect(() => {
         const storedName = localStorage.getItem('focuslock-username');
         if (storedName) {
@@ -49,7 +45,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         }
     }, []);
 
-    // Set up room service callbacks
     useEffect(() => {
         focusRoomService.onRoomUpdate((room, parts) => {
             setCurrentRoom(room);
@@ -63,17 +58,14 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
             }
         });
 
-        // Check if already in a room
         const existingRoom = focusRoomService.getRoom();
         if (existingRoom) {
             setCurrentRoom(existingRoom);
             setConnectionStatus('connected');
         } else if (focusRoomService.hasStoredRoom()) {
-            // Try to reconnect to stored room after page refresh
             setConnectionStatus('connecting');
             focusRoomService.tryReconnect().then((success) => {
                 if (success) {
-                    // Get the room after successful reconnect
                     const room = focusRoomService.getRoom();
                     if (room) {
                         setCurrentRoom(room);
@@ -86,22 +78,10 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         }
 
         return () => {
-            // Cleanup callbacks
             focusRoomService.onRoomUpdate(() => { });
             focusRoomService.onConnectionChange(() => { });
-            focusRoomService.onFocusStart(() => { });
         };
     }, []);
-
-    // Set up sync focus start listener
-    useEffect(() => {
-        if (onStartFocus) {
-            focusRoomService.onFocusStart(() => {
-                onStartFocus();
-                onClose();
-            });
-        }
-    }, [onStartFocus, onClose]);
 
     const handleCreateRoom = useCallback(async () => {
         if (!userName.trim()) return;
@@ -124,7 +104,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     const handleJoinRoom = useCallback(async () => {
         if (!userName.trim() || !roomCode.trim()) return;
 
-        // Validate code format
         const cleanCode = roomCode.trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
         if (cleanCode.length !== 6) {
             setError(t.focusRooms?.invalidCode || 'Invalid code');
@@ -150,6 +129,7 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
         setParticipants([]);
         setConnectionStatus('idle');
         setRoomCode('');
+        setView('menu');
     }, []);
 
     const handleCopyCode = useCallback(async () => {
@@ -160,7 +140,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch (err) {
-            // Fallback for older browsers
             const input = document.createElement('input');
             input.value = currentRoom.code;
             document.body.appendChild(input);
@@ -173,7 +152,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     }, [currentRoom]);
 
     const formatRoomCode = (code: string): string => {
-        // Format as XXX-XXX for readability
         const clean = code.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
         if (clean.length <= 3) return clean;
         return `${clean.slice(0, 3)}-${clean.slice(3)}`;
@@ -182,13 +160,46 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     const localParticipant = focusRoomService.getLocalParticipant();
     const isHost = focusRoomService.isRoomHost();
 
-    const handleStartTogether = useCallback(() => {
-        if (isHost && onStartFocus) {
-            focusRoomService.startFocusAll();
-            onStartFocus();
-            onClose();
+    // Get participant status info
+    const getParticipantStatus = (participant: Participant) => {
+        const now = Date.now();
+        if (participant.isFocusing && participant.focusStartTime) {
+            const elapsed = Math.floor((now - participant.focusStartTime) / 1000);
+            const mins = Math.floor(elapsed / 60);
+            const secs = elapsed % 60;
+            return {
+                label: `${mins}:${secs.toString().padStart(2, '0')}`,
+                color: '#22c55e',
+                bgColor: 'rgba(34, 197, 94, 0.15)',
+                icon: Zap,
+            };
         }
-    }, [isHost, onStartFocus, onClose]);
+        if (participant.unlockEndTime && participant.unlockEndTime > now) {
+            const remaining = Math.floor((participant.unlockEndTime - now) / 1000);
+            const mins = Math.floor(remaining / 60);
+            const secs = remaining % 60;
+            return {
+                label: `${mins}:${secs.toString().padStart(2, '0')}`,
+                color: '#3b82f6',
+                bgColor: 'rgba(59, 130, 246, 0.15)',
+                icon: Coffee,
+            };
+        }
+        return {
+            label: t.focusRooms?.idle || 'Idle',
+            color: 'var(--text-muted)',
+            bgColor: 'var(--bg-tertiary)',
+            icon: null,
+        };
+    };
+
+    // Update time every second when in room view
+    const [, setTick] = useState(0);
+    useEffect(() => {
+        if (!currentRoom) return;
+        const interval = setInterval(() => setTick(t => t + 1), 1000);
+        return () => clearInterval(interval);
+    }, [currentRoom]);
 
     return (
         <AnimatePresence>
@@ -202,8 +213,8 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                         onClick={onClose}
                         className="fixed inset-0 z-[110]"
                         style={{
-                            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                            backdropFilter: 'blur(4px)',
+                            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                            backdropFilter: 'blur(8px)',
                         }}
                     />
 
@@ -213,339 +224,409 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                         animate={{ opacity: 1, scale: 1, x: '-50%', y: '-50%' }}
                         exit={{ opacity: 0, scale: 0.95, x: '-50%', y: '-50%' }}
                         transition={{ duration: 0.2 }}
-                        className="fixed rounded-xl shadow-2xl z-[120] overflow-hidden flex flex-col"
+                        className="fixed rounded-2xl shadow-2xl z-[120] overflow-hidden flex flex-col"
                         style={{
                             backgroundColor: 'var(--bg-primary)',
                             border: '1px solid var(--border-primary)',
                             top: '50%',
                             left: '50%',
-                            transform: 'translate(-50%, -50%)',
                             width: '90vw',
-                            maxWidth: '420px',
+                            maxWidth: '380px',
                             maxHeight: '85vh',
                         }}
                     >
                         {/* Header */}
-                        <div
-                            className="flex items-center justify-between p-4 border-b flex-shrink-0"
-                            style={{ borderColor: 'var(--border-primary)' }}
-                        >
-                            <div className="flex items-center gap-2">
-                                <Users size={20} style={{ color: 'var(--accent)' }} />
-                                <h2
-                                    className="text-base font-semibold"
-                                    style={{ color: 'var(--text-primary)' }}
+                        <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'var(--border-primary)' }}>
+                            <div className="flex items-center gap-3">
+                                <div
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center"
+                                    style={{ backgroundColor: 'var(--accent)', opacity: 0.9 }}
                                 >
-                                    {t.focusRooms?.title || 'Focus Room'}
-                                </h2>
+                                    <Users size={18} className="text-white" />
+                                </div>
+                                <div>
+                                    <h2 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                        {t.focusRooms?.title || 'Focus Room'}
+                                    </h2>
+                                    {currentRoom && (
+                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            {participants.length} {t.focusRooms?.online || 'online'}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                                {/* Connection Status Indicator */}
-                                {connectionStatus === 'connected' && (
-                                    <div className="flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-green-500/20 text-green-400">
-                                        <Wifi size={12} />
-                                        <span>{t.focusRooms?.connected || 'Connected'}</span>
-                                    </div>
-                                )}
-                                {connectionStatus === 'connecting' && (
-                                    <div className="flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-yellow-500/20 text-yellow-400">
-                                        <Loader2 size={12} className="animate-spin" />
-                                        <span>{t.focusRooms?.connecting || 'Connecting...'}</span>
-                                    </div>
-                                )}
-                                <button
-                                    onClick={onClose}
-                                    className="p-2 rounded-lg transition-colors"
-                                    style={{ color: 'var(--text-secondary)' }}
-                                    aria-label="Close"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
+                            <button
+                                onClick={onClose}
+                                className="p-2 rounded-xl transition-colors hover:bg-zinc-800/50"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <X size={20} />
+                            </button>
                         </div>
 
                         {/* Content */}
-                        <div className="flex-1 overflow-y-auto p-4">
-                            {/* If in a room, show room info */}
-                            {currentRoom ? (
-                                <div className="space-y-4">
-                                    {/* Room Code Display */}
-                                    <div
-                                        className="p-4 rounded-lg text-center"
-                                        style={{ backgroundColor: 'var(--bg-secondary)' }}
+                        <div className="flex-1 overflow-y-auto">
+                            <AnimatePresence mode="wait">
+                                {/* === CONNECTED TO ROOM === */}
+                                {currentRoom ? (
+                                    <motion.div
+                                        key="room"
+                                        initial={{ opacity: 0, y: 10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -10 }}
+                                        className="p-5 space-y-5"
                                     >
-                                        <p className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>
-                                            {t.focusRooms?.shareCode || 'Share this code with friends:'}
-                                        </p>
-                                        <div className="flex items-center justify-center gap-2">
-                                            <span
-                                                className="text-2xl font-mono font-bold tracking-widest"
-                                                style={{ color: 'var(--accent)' }}
-                                            >
-                                                {formatRoomCode(currentRoom.code)}
-                                            </span>
-                                            <button
-                                                onClick={handleCopyCode}
-                                                className="p-2 rounded-lg transition-colors"
-                                                style={{
-                                                    backgroundColor: 'var(--bg-tertiary)',
-                                                    color: copied ? 'var(--success, #22c55e)' : 'var(--text-secondary)',
-                                                }}
-                                                aria-label="Copy code"
-                                            >
-                                                {copied ? <Check size={16} /> : <Copy size={16} />}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Participants List */}
-                                    <div>
-                                        <h3
-                                            className="text-xs font-medium mb-3"
-                                            style={{ color: 'var(--text-secondary)' }}
+                                        {/* Room Code Card */}
+                                        <div
+                                            className="relative overflow-hidden rounded-xl p-4"
+                                            style={{ backgroundColor: 'var(--bg-secondary)' }}
                                         >
-                                            {t.focusRooms?.participants || 'Participants'} ({participants.length})
-                                        </h3>
-                                        <div className="space-y-2">
-                                            {participants.length === 0 ? (
-                                                <p className="text-sm text-center py-4" style={{ color: 'var(--text-muted)' }}>
-                                                    {t.focusRooms?.noParticipants || 'No participants yet'}
-                                                </p>
-                                            ) : (
-                                                participants.map((participant) => (
-                                                    <div
-                                                        key={participant.id}
-                                                        className="flex items-center justify-between p-3 rounded-lg"
-                                                        style={{ backgroundColor: 'var(--bg-secondary)' }}
-                                                    >
-                                                        <div className="flex items-center gap-2">
-                                                            <div
-                                                                className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold"
-                                                                style={{
-                                                                    backgroundColor: participant.isFocusing
-                                                                        ? 'var(--accent)'
-                                                                        : 'var(--bg-tertiary)',
-                                                                    color: participant.isFocusing
-                                                                        ? 'white'
-                                                                        : 'var(--text-secondary)',
-                                                                }}
-                                                            >
-                                                                {participant.name.charAt(0).toUpperCase()}
-                                                            </div>
-                                                            <div>
-                                                                <div className="flex items-center gap-1">
-                                                                    <span
-                                                                        className="text-sm font-medium"
-                                                                        style={{ color: 'var(--text-primary)' }}
-                                                                    >
-                                                                        {participant.name}
-                                                                    </span>
-                                                                    {participant.id === localParticipant?.id && (
-                                                                        <span
-                                                                            className="text-xs px-1.5 py-0.5 rounded"
-                                                                            style={{
-                                                                                backgroundColor: 'var(--bg-tertiary)',
-                                                                                color: 'var(--text-secondary)',
-                                                                            }}
-                                                                        >
-                                                                            {t.focusRooms?.you || 'You'}
-                                                                        </span>
-                                                                    )}
+                                            <div className="absolute inset-0 opacity-5" style={{
+                                                background: 'linear-gradient(135deg, var(--accent) 0%, transparent 60%)'
+                                            }} />
+                                            <p className="text-xs mb-2 relative" style={{ color: 'var(--text-muted)' }}>
+                                                {t.focusRooms?.shareCode || 'Share code'}
+                                            </p>
+                                            <div className="flex items-center justify-between relative">
+                                                <span
+                                                    className="text-3xl font-mono font-bold tracking-[0.2em]"
+                                                    style={{ color: 'var(--text-primary)' }}
+                                                >
+                                                    {formatRoomCode(currentRoom.code)}
+                                                </span>
+                                                <button
+                                                    onClick={handleCopyCode}
+                                                    className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all"
+                                                    style={{
+                                                        backgroundColor: copied ? 'rgba(34, 197, 94, 0.2)' : 'var(--bg-tertiary)',
+                                                        color: copied ? '#22c55e' : 'var(--text-secondary)',
+                                                    }}
+                                                >
+                                                    {copied ? <Check size={16} /> : <Copy size={16} />}
+                                                    <span className="text-xs font-medium">
+                                                        {copied ? t.focusRooms?.copied || 'Copied!' : t.focusRooms?.copyCode || 'Copy'}
+                                                    </span>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Participants */}
+                                        <div>
+                                            <h3 className="text-xs font-medium mb-3 uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                                {t.focusRooms?.participants || 'Participants'}
+                                            </h3>
+                                            <div className="space-y-2">
+                                                {participants.map((participant) => {
+                                                    const status = getParticipantStatus(participant);
+                                                    const StatusIcon = status.icon;
+                                                    const isYou = participant.id === localParticipant?.id;
+
+                                                    return (
+                                                        <div
+                                                            key={participant.id}
+                                                            className="flex items-center justify-between p-3 rounded-xl transition-colors"
+                                                            style={{
+                                                                backgroundColor: isYou ? 'var(--bg-tertiary)' : 'var(--bg-secondary)',
+                                                                border: isYou ? '1px solid var(--border-secondary)' : 'none',
+                                                            }}
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                {/* Avatar */}
+                                                                <div
+                                                                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold relative"
+                                                                    style={{
+                                                                        backgroundColor: status.bgColor,
+                                                                        color: status.color,
+                                                                    }}
+                                                                >
+                                                                    {participant.name.charAt(0).toUpperCase()}
                                                                     {participant.isHost && (
-                                                                        <Crown size={12} style={{ color: 'var(--accent)' }} />
+                                                                        <div
+                                                                            className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center"
+                                                                            style={{ backgroundColor: 'var(--accent)' }}
+                                                                        >
+                                                                            <Crown size={10} className="text-white" />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+
+                                                                {/* Name & Status */}
+                                                                <div>
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                                                                            {participant.name}
+                                                                        </span>
+                                                                        {isYou && (
+                                                                            <span
+                                                                                className="text-[10px] px-1.5 py-0.5 rounded-md font-medium"
+                                                                                style={{
+                                                                                    backgroundColor: 'var(--accent)',
+                                                                                    color: 'white',
+                                                                                }}
+                                                                            >
+                                                                                {t.focusRooms?.you || 'You'}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    {participant.tasksCompleted > 0 && (
+                                                                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                                                            {participant.tasksCompleted} {t.focusRooms?.tasksCompleted || 'tasks'}
+                                                                        </p>
                                                                     )}
                                                                 </div>
                                                             </div>
-                                                        </div>
-                                                        <div
-                                                            className="text-xs px-2 py-1 rounded-full"
-                                                            style={{
-                                                                backgroundColor: participant.isFocusing
-                                                                    ? 'rgba(34, 197, 94, 0.2)'
-                                                                    : participant.unlockEndTime && participant.unlockEndTime > Date.now()
-                                                                        ? 'rgba(59, 130, 246, 0.2)'
-                                                                        : 'var(--bg-tertiary)',
-                                                                color: participant.isFocusing
-                                                                    ? '#22c55e'
-                                                                    : participant.unlockEndTime && participant.unlockEndTime > Date.now()
-                                                                        ? '#3b82f6'
-                                                                        : 'var(--text-secondary)',
-                                                            }}
-                                                        >
-                                                            {participant.isFocusing
-                                                                ? t.focusRooms?.focusing || 'Focusing'
-                                                                : participant.unlockEndTime && participant.unlockEndTime > Date.now()
-                                                                    ? t.focusRooms?.resting || 'Resting'
-                                                                    : t.focusRooms?.idle || 'Waiting'}
-                                                        </div>
-                                                        {/* Kick button for host */}
-                                                        {isHost && !participant.isHost && (
-                                                            <button
-                                                                onClick={() => focusRoomService.kickParticipant(participant.id)}
-                                                                className="p-1 rounded transition-colors hover:bg-red-500/20"
-                                                                style={{ color: 'var(--text-secondary)' }}
-                                                                title={t.focusRooms?.kick || 'Remove from room'}
-                                                            >
-                                                                <X size={14} />
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                ))
-                                            )}
-                                        </div>
-                                    </div>
 
-                                    {/* Leave Room Button */}
-                                    <button
-                                        onClick={handleLeaveRoom}
-                                        className="w-full p-3 rounded-lg font-medium transition-colors"
-                                        style={{
-                                            backgroundColor: 'var(--bg-secondary)',
-                                            color: 'var(--text-secondary)',
-                                            border: '1px solid var(--border-secondary)',
-                                        }}
-                                    >
-                                        <div className="flex items-center justify-center gap-2">
-                                            <WifiOff size={16} />
+                                                            {/* Status Badge */}
+                                                            <div className="flex items-center gap-2">
+                                                                <div
+                                                                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium"
+                                                                    style={{
+                                                                        backgroundColor: status.bgColor,
+                                                                        color: status.color,
+                                                                    }}
+                                                                >
+                                                                    {StatusIcon && <StatusIcon size={12} />}
+                                                                    <span className="font-mono">{status.label}</span>
+                                                                </div>
+
+                                                                {/* Kick button */}
+                                                                {isHost && !participant.isHost && (
+                                                                    <button
+                                                                        onClick={() => focusRoomService.kickParticipant(participant.id)}
+                                                                        className="p-1.5 rounded-lg transition-colors hover:bg-red-500/20"
+                                                                        style={{ color: 'var(--text-muted)' }}
+                                                                        title={t.focusRooms?.kick || 'Remove'}
+                                                                    >
+                                                                        <X size={14} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        {/* Leave Button */}
+                                        <button
+                                            onClick={handleLeaveRoom}
+                                            className="w-full flex items-center justify-center gap-2 p-3 rounded-xl font-medium transition-colors hover:bg-red-500/10"
+                                            style={{
+                                                backgroundColor: 'transparent',
+                                                color: '#ef4444',
+                                                border: '1px solid rgba(239, 68, 68, 0.3)',
+                                            }}
+                                        >
+                                            <LogOut size={16} />
                                             <span>{t.focusRooms?.leaveRoom || 'Leave Room'}</span>
-                                        </div>
-                                    </button>
-                                </div>
-                            ) : (
-                                /* Not in a room - show create/join tabs */
-                                <div className="space-y-4">
-                                    {/* Tabs */}
-                                    <div
-                                        className="flex rounded-lg p-1"
-                                        style={{ backgroundColor: 'var(--bg-secondary)' }}
-                                    >
-                                        <button
-                                            onClick={() => setActiveTab('create')}
-                                            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors"
-                                            style={{
-                                                backgroundColor: activeTab === 'create' ? 'var(--bg-tertiary)' : 'transparent',
-                                                color: activeTab === 'create' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                                            }}
-                                        >
-                                            <Plus size={16} />
-                                            <span>{t.focusRooms?.createRoom || 'Create Room'}</span>
                                         </button>
-                                        <button
-                                            onClick={() => setActiveTab('join')}
-                                            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors"
-                                            style={{
-                                                backgroundColor: activeTab === 'join' ? 'var(--bg-tertiary)' : 'transparent',
-                                                color: activeTab === 'join' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                                            }}
-                                        >
-                                            <LogIn size={16} />
-                                            <span>{t.focusRooms?.joinRoom || 'Join Room'}</span>
-                                        </button>
-                                    </div>
+                                    </motion.div>
 
-                                    {/* Name Input */}
-                                    <div>
-                                        <label
-                                            className="block text-xs font-medium mb-2"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                        >
-                                            {t.focusRooms?.yourName || 'Your Name'}
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={userName}
-                                            onChange={(e) => setUserName(e.target.value)}
-                                            placeholder={t.focusRooms?.namePlaceholder || 'Enter your name'}
-                                            className="w-full p-3 rounded-lg text-sm outline-none transition-colors"
+                                ) : view === 'menu' ? (
+                                    /* === MAIN MENU === */
+                                    <motion.div
+                                        key="menu"
+                                        initial={{ opacity: 0, y: 10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -10 }}
+                                        className="p-5 space-y-3"
+                                    >
+                                        {/* Description */}
+                                        <p className="text-sm text-center mb-4" style={{ color: 'var(--text-secondary)' }}>
+                                            {t.focusRooms?.focusTogetherDesc || 'Focus together with friends in real-time'}
+                                        </p>
+
+                                        {/* Create Room Option */}
+                                        <button
+                                            onClick={() => setView('create')}
+                                            className="w-full p-4 rounded-xl text-left transition-colors"
                                             style={{
                                                 backgroundColor: 'var(--bg-secondary)',
                                                 border: '1px solid var(--border-secondary)',
-                                                color: 'var(--text-primary)',
                                             }}
-                                            maxLength={20}
-                                        />
-                                    </div>
+                                        >
+                                            <div className="flex items-center gap-4">
+                                                <div
+                                                    className="w-12 h-12 rounded-xl flex items-center justify-center"
+                                                    style={{ backgroundColor: 'var(--accent)' }}
+                                                >
+                                                    <Users size={22} className="text-white" />
+                                                </div>
+                                                <div className="flex-1">
+                                                    <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                                        {t.focusRooms?.createRoom || 'Create Room'}
+                                                    </h3>
+                                                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                                        {t.focusRooms?.createRoomDesc || 'Start a new focus session'}
+                                                    </p>
+                                                </div>
+                                                <ChevronRight size={20} style={{ color: 'var(--text-muted)' }} />
+                                            </div>
+                                        </button>
 
-                                    {/* Join Room - Code Input */}
-                                    {activeTab === 'join' && (
+                                        {/* Join Room Option */}
+                                        <button
+                                            onClick={() => setView('join')}
+                                            className="w-full p-4 rounded-xl text-left transition-colors"
+                                            style={{
+                                                backgroundColor: 'var(--bg-secondary)',
+                                                border: '1px solid var(--border-secondary)',
+                                            }}
+                                        >
+                                            <div className="flex items-center gap-4">
+                                                <div
+                                                    className="w-12 h-12 rounded-xl flex items-center justify-center"
+                                                    style={{ backgroundColor: 'var(--bg-tertiary)' }}
+                                                >
+                                                    <UserPlus size={22} style={{ color: 'var(--text-secondary)' }} />
+                                                </div>
+                                                <div className="flex-1">
+                                                    <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                                        {t.focusRooms?.joinRoom || 'Join Room'}
+                                                    </h3>
+                                                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                                        {t.focusRooms?.joinRoomDesc || 'Enter a room code'}
+                                                    </p>
+                                                </div>
+                                                <ChevronRight size={20} style={{ color: 'var(--text-muted)' }} />
+                                            </div>
+                                        </button>
+                                    </motion.div>
+
+                                ) : (
+                                    /* === CREATE / JOIN FORM === */
+                                    <motion.div
+                                        key="form"
+                                        initial={{ opacity: 0, y: 10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -10 }}
+                                        className="p-5 space-y-4"
+                                    >
+                                        {/* Back button */}
+                                        <button
+                                            onClick={() => { setView('menu'); setError(null); }}
+                                            className="flex items-center gap-1 text-sm transition-colors"
+                                            style={{ color: 'var(--text-secondary)' }}
+                                        >
+                                            <ChevronLeft size={16} />
+                                            {view === 'create' ? t.focusRooms?.createRoom : t.focusRooms?.joinRoom}
+                                        </button>
+
+                                        {/* Name Input */}
                                         <div>
-                                            <label
-                                                className="block text-xs font-medium mb-2"
-                                                style={{ color: 'var(--text-secondary)' }}
-                                            >
-                                                {t.focusRooms?.roomCode || 'Room Code'}
+                                            <label className="block text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
+                                                {t.focusRooms?.yourName || 'Your Name'}
                                             </label>
                                             <input
                                                 type="text"
-                                                value={roomCode}
-                                                onChange={(e) => {
-                                                    const formatted = formatRoomCode(e.target.value);
-                                                    setRoomCode(formatted);
-                                                    setError(null);
-                                                }}
-                                                placeholder="ABC-123"
-                                                className="w-full p-3 rounded-lg text-sm font-mono uppercase tracking-widest text-center outline-none transition-colors"
+                                                value={userName}
+                                                onChange={(e) => setUserName(e.target.value)}
+                                                placeholder={t.focusRooms?.namePlaceholder || 'Enter your name'}
+                                                className="w-full p-3.5 rounded-xl text-sm outline-none transition-all focus:ring-2 focus:ring-blue-500/30"
                                                 style={{
                                                     backgroundColor: 'var(--bg-secondary)',
                                                     border: '1px solid var(--border-secondary)',
                                                     color: 'var(--text-primary)',
                                                 }}
-                                                maxLength={7}
+                                                maxLength={20}
+                                                autoFocus={view === 'create'}
                                             />
                                         </div>
-                                    )}
 
-                                    {/* Error Message */}
-                                    {error && (
-                                        <div
-                                            className="p-3 rounded-lg text-sm"
-                                            style={{
-                                                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                                                color: '#ef4444',
-                                            }}
-                                        >
-                                            {error}
-                                        </div>
-                                    )}
-
-                                    {/* Action Button */}
-                                    <button
-                                        onClick={activeTab === 'create' ? handleCreateRoom : handleJoinRoom}
-                                        disabled={
-                                            connectionStatus === 'connecting' ||
-                                            !userName.trim() ||
-                                            (activeTab === 'join' && roomCode.replace(/-/g, '').length !== 6)
-                                        }
-                                        className="w-full p-3 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                        style={{
-                                            backgroundColor: 'var(--accent)',
-                                            color: 'white',
-                                        }}
-                                    >
-                                        {connectionStatus === 'connecting' ? (
-                                            <div className="flex items-center justify-center gap-2">
-                                                <Loader2 size={16} className="animate-spin" />
-                                                <span>{t.focusRooms?.connecting || 'Connecting...'}</span>
-                                            </div>
-                                        ) : activeTab === 'create' ? (
-                                            <div className="flex items-center justify-center gap-2">
-                                                <Plus size={16} />
-                                                <span>{t.focusRooms?.create || 'Create'}</span>
-                                            </div>
-                                        ) : (
-                                            <div className="flex items-center justify-center gap-2">
-                                                <LogIn size={16} />
-                                                <span>{t.focusRooms?.join || 'Join'}</span>
+                                        {/* Room Code Input (Join only) */}
+                                        {view === 'join' && (
+                                            <div>
+                                                <label className="block text-xs font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>
+                                                    {t.focusRooms?.roomCode || 'Room Code'}
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={roomCode}
+                                                    onChange={(e) => {
+                                                        const formatted = formatRoomCode(e.target.value);
+                                                        setRoomCode(formatted);
+                                                        setError(null);
+                                                    }}
+                                                    placeholder="ABC-123"
+                                                    className="w-full p-3.5 rounded-xl text-lg font-mono uppercase tracking-[0.3em] text-center outline-none transition-all focus:ring-2 focus:ring-blue-500/30"
+                                                    style={{
+                                                        backgroundColor: 'var(--bg-secondary)',
+                                                        border: '1px solid var(--border-secondary)',
+                                                        color: 'var(--text-primary)',
+                                                    }}
+                                                    maxLength={7}
+                                                    autoFocus
+                                                />
                                             </div>
                                         )}
-                                    </button>
-                                </div>
-                            )}
+
+                                        {/* Error Message */}
+                                        {error && (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: -5 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                className="p-3 rounded-xl text-sm"
+                                                style={{
+                                                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                                    color: '#ef4444',
+                                                    border: '1px solid rgba(239, 68, 68, 0.2)',
+                                                }}
+                                            >
+                                                {error}
+                                            </motion.div>
+                                        )}
+
+                                        {/* Action Button */}
+                                        <button
+                                            onClick={view === 'create' ? handleCreateRoom : handleJoinRoom}
+                                            disabled={
+                                                connectionStatus === 'connecting' ||
+                                                !userName.trim() ||
+                                                (view === 'join' && roomCode.replace(/-/g, '').length !== 6)
+                                            }
+                                            className="w-full p-4 rounded-xl font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none hover:scale-[1.02]"
+                                            style={{
+                                                backgroundColor: 'var(--accent)',
+                                                color: 'white',
+                                            }}
+                                        >
+                                            {connectionStatus === 'connecting' ? (
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <Loader2 size={18} className="animate-spin" />
+                                                    <span>{t.focusRooms?.connecting || 'Connecting...'}</span>
+                                                </div>
+                                            ) : (
+                                                <span>
+                                                    {view === 'create'
+                                                        ? t.focusRooms?.createRoom || 'Create Room'
+                                                        : t.focusRooms?.joinRoom || 'Join Room'
+                                                    }
+                                                </span>
+                                            )}
+                                        </button>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                         </div>
+
+                        {/* Connection Status Footer (when connected) */}
+                        {currentRoom && (
+                            <div
+                                className="px-5 py-3 border-t flex items-center justify-center gap-2"
+                                style={{
+                                    borderColor: 'var(--border-primary)',
+                                    backgroundColor: 'var(--bg-secondary)',
+                                }}
+                            >
+                                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                    {t.focusRooms?.connected || 'Connected'}
+                                </span>
+                            </div>
+                        )}
                     </motion.div>
                 </>
             )}
         </AnimatePresence>
     );
 };
-
