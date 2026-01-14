@@ -161,6 +161,9 @@ export interface AppState {
   showCoachMessage: (moment: 'start' | 'during' | 'end' | 'break') => Promise<void>;
   dismissCoachMessage: () => void;
   resetSessionCoach: () => void;
+
+  // Development helpers
+  setDevMode: (mode: AppMode) => void;
 }
 
 // ==================== NEW FEATURE DATA MODELS ====================

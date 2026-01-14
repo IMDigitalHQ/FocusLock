@@ -1536,6 +1536,11 @@ export const useStore = create<AppState>()(
           currentCoachMessage: null,
         }));
       },
+
+      // Development helpers
+      setDevMode: (mode: AppMode) => {
+        set({ mode });
+      },
     }),
     {
       name: 'focus-lock-storage',

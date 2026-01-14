@@ -54,7 +54,7 @@ export const HoldButton: React.FC<HoldButtonProps> = ({
   };
 
   return (
-    <div className={`relative select-none touch-none ${className}`}>
+    <div className={`relative select-none touch-none rounded-2xl ${className}`}>
       <button
         onMouseDown={startHold}
         onMouseUp={endHold}

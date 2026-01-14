@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye, Target } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye, Target, Code2, Play } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
 import { useDeviceMotion } from '../hooks/useDeviceMotion';
 import { usePWA } from '../hooks/usePWA';
-import { Locale } from '../types';
+import { Locale, AppMode } from '../types';
 import { APP_VERSION } from '../lib/version';
 
 interface SettingsMenuProps {
@@ -14,29 +14,31 @@ interface SettingsMenuProps {
   onClose?: () => void;
 }
 
-// Common timezones grouped by region
+// Common timezones grouped by region with UTC offsets
 const COMMON_TIMEZONES = [
   // Europe
-  { label: '🇳🇱 Amsterdam', value: 'Europe/Amsterdam' },
-  { label: '🇬🇧 London', value: 'Europe/London' },
-  { label: '🇩🇪 Berlin', value: 'Europe/Berlin' },
-  { label: '🇫🇷 Paris', value: 'Europe/Paris' },
-  { label: '🇮🇹 Rome', value: 'Europe/Rome' },
-  { label: '🇪🇸 Madrid', value: 'Europe/Madrid' },
+  { label: 'Amsterdam (UTC+1)', value: 'Europe/Amsterdam' },
+  { label: 'London (UTC+0)', value: 'Europe/London' },
+  { label: 'Berlin (UTC+1)', value: 'Europe/Berlin' },
+  { label: 'Paris (UTC+1)', value: 'Europe/Paris' },
+  { label: 'Rome (UTC+1)', value: 'Europe/Rome' },
+  { label: 'Madrid (UTC+1)', value: 'Europe/Madrid' },
+  { label: 'Brussels (UTC+1)', value: 'Europe/Brussels' },
   // Americas
-  { label: '🇺🇸 New York', value: 'America/New_York' },
-  { label: '🇺🇸 Chicago', value: 'America/Chicago' },
-  { label: '🇺🇸 Denver', value: 'America/Denver' },
-  { label: '🇺🇸 Los Angeles', value: 'America/Los_Angeles' },
-  { label: '🇨🇦 Toronto', value: 'America/Toronto' },
-  { label: '🇧🇷 São Paulo', value: 'America/Sao_Paulo' },
-  // Asia
-  { label: '🇨🇳 Shanghai', value: 'Asia/Shanghai' },
-  { label: '🇯🇵 Tokyo', value: 'Asia/Tokyo' },
-  { label: '🇮🇳 India', value: 'Asia/Kolkata' },
-  { label: '🇸🇬 Singapore', value: 'Asia/Singapore' },
-  { label: '🇦🇺 Sydney', value: 'Australia/Sydney' },
-  { label: '🇳🇿 Auckland', value: 'Pacific/Auckland' },
+  { label: 'New York (UTC-5)', value: 'America/New_York' },
+  { label: 'Chicago (UTC-6)', value: 'America/Chicago' },
+  { label: 'Denver (UTC-7)', value: 'America/Denver' },
+  { label: 'Los Angeles (UTC-8)', value: 'America/Los_Angeles' },
+  { label: 'Toronto (UTC-5)', value: 'America/Toronto' },
+  { label: 'São Paulo (UTC-3)', value: 'America/Sao_Paulo' },
+  // Asia & Pacific
+  { label: 'Dubai (UTC+4)', value: 'Asia/Dubai' },
+  { label: 'Kolkata (UTC+5:30)', value: 'Asia/Kolkata' },
+  { label: 'Singapore (UTC+8)', value: 'Asia/Singapore' },
+  { label: 'Shanghai (UTC+8)', value: 'Asia/Shanghai' },
+  { label: 'Tokyo (UTC+9)', value: 'Asia/Tokyo' },
+  { label: 'Sydney (UTC+10)', value: 'Australia/Sydney' },
+  { label: 'Auckland (UTC+12)', value: 'Pacific/Auckland' },
 ];
 
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
@@ -44,6 +46,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
 }) => {
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useLocale();
+  const { setDevMode, focusIntegrityLevel, streaks } = useStore();
   const [showBugReportForm, setShowBugReportForm] = useState(false);
   const [bugDescription, setBugDescription] = useState('');
   const [bugSteps, setBugSteps] = useState('');
@@ -678,6 +681,95 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                   </div>
                 )}
               </motion.form>
+            )}
+
+            {/* Development Tools - Only in Development Mode */}
+            {process.env.NODE_ENV === 'development' && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 dark:text-zinc-600 uppercase tracking-wider">
+                  <Code2 size={12} />
+                  <span>Development Tools</span>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeout(() => {
+                        setDevMode(AppMode.IDLE);
+                        handleClose();
+                      }, 0);
+                    }}
+                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                  >
+                    <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Dashboard</div>
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-600">IDLE</div>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeout(() => {
+                        setDevMode(AppMode.LOCKED);
+                        handleClose();
+                      }, 0);
+                    }}
+                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                  >
+                    <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Focus Mode</div>
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-600">LOCKED</div>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeout(() => {
+                        setDevMode(AppMode.UNLOCKED);
+                        handleClose();
+                      }, 0);
+                    }}
+                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                  >
+                    <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Break Time</div>
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-600">UNLOCKED</div>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeout(() => {
+                        setDevMode(AppMode.EMERGENCY);
+                        handleClose();
+                      }, 0);
+                    }}
+                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                  >
+                    <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Emergency</div>
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-600">EMERGENCY</div>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeout(() => {
+                        setDevMode(AppMode.BREACHED);
+                        handleClose();
+                      }, 0);
+                    }}
+                    className="p-3 rounded-xl border border-red-200 dark:border-red-900/30 bg-red-50 dark:bg-red-950/20 hover:border-red-300 dark:hover:border-red-900/50 transition-all active:scale-95 text-left col-span-2"
+                  >
+                    <div className="text-xs font-medium text-red-900 dark:text-red-400 mb-1">Breach Screen</div>
+                    <div className="text-[10px] text-red-700 dark:text-red-600">BREACHED • Level {focusIntegrityLevel} • Streak: {streaks.currentCleanStreak}</div>
+                  </button>
+                </div>
+                
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30">
+                  <Play size={14} className="text-emerald-600 dark:text-emerald-500 mt-0.5 shrink-0" />
+                  <div className="text-[10px] text-emerald-700 dark:text-emerald-400 leading-relaxed">
+                    Click any button to instantly jump to that view. Perfect for testing UI changes without going through the full flow.
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Buy Me a Coffee Button */}

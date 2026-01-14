@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
+import { HoldButton } from '../ui/HoldButton';
 import { Coffee, PlayCircle, Plus, PictureInPicture2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLocale } from '../../hooks/useLocale';
@@ -87,7 +88,7 @@ const UnlockScreen: React.FC = () => {
       </div>
 
       {/* Center Content */}
-      <div className="flex-1 flex flex-col justify-center items-center z-10 w-full space-y-8">
+      <div className="flex-1 flex flex-col justify-center items-center z-10 w-full space-y-6">
         {/* Icon */}
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
@@ -101,44 +102,28 @@ const UnlockScreen: React.FC = () => {
           </div>
         </motion.div>
 
-        {/* Stats */}
-        <div className="flex items-center justify-center gap-8 text-sm">
-          <div className="flex flex-col items-center">
-            <span className="font-mono font-light text-zinc-100 text-3xl tabular-nums">{focusMinutes}</span>
-            <span className="text-[10px] uppercase tracking-widest text-zinc-600 mt-1">{t.unlockScreen.focused}</span>
+        {/* Timer - Clean & Simple */}
+        <div className="w-full text-center">
+          <div className="text-xs uppercase tracking-widest text-zinc-600 mb-3 font-mono">
+            {t.unlockScreen.timeRemaining}
           </div>
-          <div className="h-12 w-[1px] bg-zinc-800"></div>
-          <div className="flex flex-col items-center">
-            <span className="font-mono font-light text-emerald-500 text-3xl tabular-nums">{Math.floor(focusMinutes * 0.3)}</span>
-            <span className="text-[10px] uppercase tracking-widest text-zinc-600 mt-1">{t.unlockScreen.earned}</span>
+          <div className="font-mono text-7xl font-light text-zinc-100 tabular-nums">
+            {minutes}:{seconds.toString().padStart(2, '0')}
           </div>
+
+          {timeLeft < 60000 && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-xs text-amber-500 mt-4 font-medium"
+            >
+              {t.unlockScreen.breakEndingSoon}
+            </motion.div>
+          )}
         </div>
 
-        {/* Countdown Display - No flicker animation */}
-        <div className="relative w-full max-w-xs">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
-            <div className="text-xs uppercase tracking-widest text-zinc-600 mb-4 font-mono">
-              {t.unlockScreen.timeRemaining}
-            </div>
-            {/* Simple time display without AnimatePresence to prevent flickering */}
-            <div className="font-mono text-7xl font-light text-zinc-100 tabular-nums">
-              {minutes}:{seconds.toString().padStart(2, '0')}
-            </div>
-
-            {timeLeft < 60000 && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="text-xs text-amber-500 mt-4 font-medium"
-              >
-                {t.unlockScreen.breakEndingSoon}
-              </motion.div>
-            )}
-          </div>
-        </div>
-
-        {/* Info Message */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 text-center max-w-xs">
+        {/* Message */}
+        <div className="text-center max-w-xs">
           <p className="text-xs text-zinc-500 leading-relaxed">
             {t.unlockScreen.breakMessage}
           </p>
@@ -164,14 +149,12 @@ const UnlockScreen: React.FC = () => {
             {t.unlockScreen.startNextTaskEarly}
           </Button>
         ) : (
-          <button
-            type="button"
-            onClick={exitToDashboard}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 transition-all text-sm font-medium"
-          >
-            <Plus className="w-4 h-4" />
-            {t.unlockScreen.addMoreTasks}
-          </button>
+          <HoldButton
+            label="End Break Early"
+            onComplete={exitToDashboard}
+            className="border-zinc-800 bg-zinc-900/50 hover:bg-zinc-900 text-zinc-400"
+            duration={2000}
+          />
         )}
       </div>
     </div>
