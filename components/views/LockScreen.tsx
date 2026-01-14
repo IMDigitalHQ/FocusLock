@@ -136,10 +136,9 @@ const LockScreen: React.FC = () => {
             icon: '/icon-192.png',
             badge: '/icon-192.png',
             tag,
-            vibrate: [200, 100, 200] as number[],
             requireInteraction: false,
             silent: true, // Prevent sound from stealing focus
-          });
+          } as any);
           return;
         } catch {
           // Fall back to regular notification
