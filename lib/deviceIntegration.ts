@@ -164,6 +164,7 @@ export interface NotificationOptions {
   icon?: string;
   badge?: string;
   tag?: string;
+  vibrate?: VibratePattern;
   requireInteraction?: boolean;
   silent?: boolean;
 }
