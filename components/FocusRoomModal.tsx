@@ -84,10 +84,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     }, []);
 
     const handleCreateRoom = useCallback(async () => {
-    if (internalParticipants.length === 0) {
-        setError('You cannot start a focus session without tasks.');
-        return;
-    }
         if (!userName.trim()) return;
 
         setError(null);
@@ -106,10 +102,6 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
     }, [userName, t]);
 
     const handleJoinRoom = useCallback(async () => {
-    if (internalParticipants.length === 0) {
-        setError('You cannot start a focus session without tasks.');
-        return;
-    }
         if (!userName.trim() || !roomCode.trim()) return;
 
         const cleanCode = roomCode.trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
