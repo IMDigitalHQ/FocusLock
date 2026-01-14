@@ -122,6 +122,14 @@ class FocusRoomService {
     private heartbeatInterval: number | null = null;
     private readonly HEARTBEAT_INTERVAL_MS = 5000;
     private readonly PARTICIPANT_TIMEOUT_MS = 15000;
+    
+    private reconnectAttempts = 0;
+    private readonly MAX_RECONNECT_ATTEMPTS = 3;
+    private isReconnecting = false;
+
+    constructor() {
+        this.setupLifecycleListeners();
+    }
 
     // ==================== PERSISTENCE ====================
 
@@ -161,24 +169,97 @@ class FocusRoomService {
     }
 
     /**
-     * Attempt to rejoin a room after page refresh
+     * Attempt to rejoin a room after page refresh or app restart
      */
     async tryReconnect(): Promise<boolean> {
+        if (this.isReconnecting) return false;
+        
         const stored = this.getStoredRoomState();
         if (!stored) return false;
+        
+        this.isReconnecting = true;
+        this.reconnectAttempts++;
+        
         try {
+            // First cleanup any existing connections
+            this.cleanupConnections();
+            
             if (stored.isHost) {
-                // Recreate room as host
-                await this.createRoom(stored.userName);
+                // Recreate room as host with same room code
+                const peerId = codeToPeerId(stored.roomCode);
+                await this.recreateRoomAsHost(stored.roomCode, stored.userName, peerId);
             } else {
                 // Rejoin as guest
                 await this.joinRoom(stored.roomCode, stored.userName);
             }
+            
+            this.reconnectAttempts = 0;
+            this.isReconnecting = false;
             return true;
         } catch (e) {
-            this.clearRoomState();
+            this.isReconnecting = false;
+            
+            // If we've exceeded max attempts, clear the stored state
+            if (this.reconnectAttempts >= this.MAX_RECONNECT_ATTEMPTS) {
+                this.clearRoomState();
+                this.reconnectAttempts = 0;
+            }
             return false;
         }
+    }
+    
+    /**
+     * Recreate room as host after reconnection
+     */
+    private async recreateRoomAsHost(code: string, userName: string, peerId: string): Promise<void> {
+        this.connectionCallback?.('connecting');
+        
+        return new Promise((resolve, reject) => {
+            this.peer = new Peer(peerId, {
+                debug: 1,
+            });
+
+            this.peer.on('open', (id) => {
+                this.isHost = true;
+                this.localParticipant = {
+                    id: uuidv4(),
+                    peerId: id,
+                    name: userName,
+                    isHost: true,
+                    isFocusing: false,
+                    focusStartTime: null,
+                    tasksCompleted: 0,
+                    lastSeen: Date.now(),
+                    unlockEndTime: null,
+                };
+
+                this.currentRoom = {
+                    id: uuidv4(),
+                    code,
+                    hostPeerId: id,
+                    createdAt: Date.now(),
+                    participants: [this.localParticipant],
+                    sharedTasks: [],
+                };
+
+                this.setupHostListeners();
+                this.startHeartbeat();
+                this.saveRoomState();
+                this.connectionCallback?.('connected');
+                this.roomCallback?.(this.currentRoom, this.currentRoom.participants);
+
+                resolve();
+            });
+
+            this.peer.on('error', (err) => {
+                this.connectionCallback?.('error', err.message);
+                reject(err);
+            });
+
+            this.peer.on('disconnected', () => {
+                this.connectionCallback?.('disconnected');
+            });
+        });
     }
 
     /**
@@ -1087,6 +1168,20 @@ class FocusRoomService {
     }
 
     private cleanup(): void {
+        this.cleanupConnections();
+        
+        this.currentRoom = null;
+        this.localParticipant = null;
+        this.isHost = false;
+
+        this.roomCallback?.(null, []);
+        this.connectionCallback?.('disconnected');
+    }
+    
+    /**
+     * Clean up connections and peer without clearing room state
+     */
+    private cleanupConnections(): void {
         if (this.heartbeatInterval) {
             clearInterval(this.heartbeatInterval);
             this.heartbeatInterval = null;
@@ -1109,13 +1204,41 @@ class FocusRoomService {
             }
             this.peer = null;
         }
-
-        this.currentRoom = null;
-        this.localParticipant = null;
-        this.isHost = false;
-
-        this.roomCallback?.(null, []);
-        this.connectionCallback?.('disconnected');
+    }
+    
+    /**
+     * Setup lifecycle listeners to handle app visibility changes and page show events
+     */
+    private setupLifecycleListeners(): void {
+        // Handle visibility change (tab switch, app background/foreground)
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && this.hasStoredRoom() && !this.isInRoom()) {
+                // App became visible and we have a stored room but aren't connected
+                this.tryReconnect();
+            }
+        });
+        
+        // Handle page show (back/forward navigation, app resume from cache)
+        window.addEventListener('pageshow', (event) => {
+            // Check if page was loaded from cache (persisted)
+            if (event.persisted && this.hasStoredRoom() && !this.isInRoom()) {
+                this.tryReconnect();
+            }
+        });
+        
+        // Handle focus event (window regains focus)
+        window.addEventListener('focus', () => {
+            if (this.hasStoredRoom() && !this.isInRoom()) {
+                this.tryReconnect();
+            }
+        });
+        
+        // Handle online event (internet connection restored)
+        window.addEventListener('online', () => {
+            if (this.hasStoredRoom() && !this.isInRoom()) {
+                this.tryReconnect();
+            }
+        });
     }
 }
 

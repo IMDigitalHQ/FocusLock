@@ -16,6 +16,7 @@ import { PickupReminder } from '../ui/PickupReminder';
 import { ThoughtDumpInput } from '../ui/ThoughtDumpInput';
 import { ParticipantStatus } from '../ui/ParticipantStatus';
 import { focusRoomService } from '../../lib/focusRooms';
+import { setNotificationActive } from '../../lib/integrity';
 
 const LockScreen: React.FC = () => {
   const {
@@ -107,16 +108,52 @@ const LockScreen: React.FC = () => {
 
     let previousParticipants: typeof roomParticipants = [];
 
-    // Helper to show notification
-    const showNotification = (message: string, tag: string) => {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification('Focus Lock', {
-          body: message,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
-          tag,
-        });
+    // Request notification permission on mount if not already granted
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    // Helper to show push notification
+    const showNotification = async (message: string, tag: string) => {
+      if (!('Notification' in window)) return;
+
+      // Request permission if not granted
+      if (Notification.permission === 'default') {
+        await Notification.requestPermission();
       }
+
+      if (Notification.permission !== 'granted') return;
+
+      // Mark notification as active to prevent false breach detection
+      setNotificationActive(true);
+
+      // Try to use service worker for better background support
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          await registration.showNotification('Focus Lock', {
+            body: message,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag,
+            vibrate: [200, 100, 200],
+            requireInteraction: false,
+            silent: true, // Prevent sound from stealing focus
+          });
+          return;
+        } catch {
+          // Fall back to regular notification
+        }
+      }
+
+      // Fallback to regular Notification API
+      new Notification('Focus Lock', {
+        body: message,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag,
+        silent: true, // Prevent sound from stealing focus
+      });
     };
 
     focusRoomService.onRoomUpdate((room, participants) => {

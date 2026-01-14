@@ -42,6 +42,25 @@ export function monitorVisibility(
   };
 }
 
+// Track when we're showing a notification to avoid false breach detection
+let isShowingNotification = false;
+let notificationTimeout: ReturnType<typeof setTimeout> | null = null;
+
+export function setNotificationActive(active: boolean): void {
+  isShowingNotification = active;
+
+  // Auto-reset after a short delay to handle notification dismiss
+  if (active) {
+    if (notificationTimeout) {
+      clearTimeout(notificationTimeout);
+    }
+    notificationTimeout = setTimeout(() => {
+      isShowingNotification = false;
+      notificationTimeout = null;
+    }, 2000); // 2 second grace period for notification interactions
+  }
+}
+
 /**
  * Monitor for window blur events (user switches to another tab/app)
  */
@@ -54,6 +73,11 @@ export function monitorFocus(
 
     // Skip breach detection if PiP window is open (legitimate focus loss)
     if (getIsPiPActive()) {
+      return;
+    }
+
+    // Skip breach detection if we just showed a notification
+    if (isShowingNotification) {
       return;
     }
 

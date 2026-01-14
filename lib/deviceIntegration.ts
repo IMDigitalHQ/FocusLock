@@ -178,6 +178,10 @@ export async function showNotification(options: NotificationOptions): Promise<bo
   }
 
   try {
+    // Import and set notification active to prevent false breach detection
+    const { setNotificationActive } = await import('./integrity');
+    setNotificationActive(true);
+
     // If service worker is available, use it for persistent notifications
     if ('serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.ready;
@@ -187,7 +191,7 @@ export async function showNotification(options: NotificationOptions): Promise<bo
         badge: options.badge || '/icons/icon-192.png',
         tag: options.tag,
         requireInteraction: options.requireInteraction || false,
-        silent: options.silent || false,
+        silent: true, // Always silent to prevent focus steal
         vibrate: [200, 100, 200], // Default vibration pattern (non-standard but widely supported)
       };
       await registration.showNotification(options.title, notificationOptions);
@@ -196,6 +200,7 @@ export async function showNotification(options: NotificationOptions): Promise<bo
       new Notification(options.title, {
         body: options.body,
         icon: options.icon || '/icons/icon-192.png',
+        silent: true, // Always silent to prevent focus steal
       });
     }
 

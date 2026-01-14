@@ -16,6 +16,7 @@ import { isSpeechRecognitionSupported } from '../../lib/voiceAssistant';
 import { FocusRoomModal } from '../FocusRoomModal';
 import { FocusRoomBadge } from '../ui/FocusRoomBadge';
 import { focusRoomService, Participant } from '../../lib/focusRooms';
+import { showNotification } from '../../lib/deviceIntegration';
 import type { FocusInsight } from '../../types';
 import FocusModePrompt from '../ui/FocusModePrompt';
 import { NotificationSidebar } from '../ui/NotificationSidebar';
@@ -131,8 +132,14 @@ const Dashboard: React.FC = () => {
 
     // Listen for session breach from other participants
     focusRoomService.onSessionBreached((participantName) => {
-      // Show alert when someone breaches their session
-      alert(t.focusRooms?.sessionBreachedBy?.replace('{name}', participantName) || `Session was breached by ${participantName}`);
+      // Show push notification when someone breaches their session
+      const message = t.focusRooms?.sessionBreachedBy?.replace('{name}', participantName) || `Session was breached by ${participantName}`;
+      showNotification({
+        title: t.focusRooms?.title || 'Focus Room',
+        body: message,
+        tag: 'room-breach',
+        requireInteraction: false,
+      });
     });
 
     // Check if already in a room
