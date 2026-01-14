@@ -130,6 +130,8 @@ export function triggerHaptic(pattern: HapticPattern): boolean {
 // Notifications API - Session event alerts
 // ============================================================================
 
+export type VibratePattern = number | readonly number[];
+
 let notificationPermission: NotificationPermission = 'default';
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
