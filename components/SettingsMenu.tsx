@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye, Target, Code2, Play } from 'lucide-react';
+import { ArrowLeft, Moon, Sun, Globe, Smartphone, Music, Vibrate, Bell, MonitorSmartphone, ExternalLink, Coffee, Bug, X, Download, Eye, Target, Code2, Play, Timer } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useLocale } from '../hooks/useLocale';
 import { useStore } from '../store';
@@ -125,6 +125,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setDailyFocusGoalMinutes,
     userTimezone,
     setUserTimezone,
+    restModeEnabled,
+    setRestModeEnabled,
   } = useStore();
 
   // PWA update detection
@@ -240,9 +242,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setTheme('light')}
-              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'light'
-                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-colors active:scale-95 ${theme === 'light'
+                ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-700/50 text-zinc-900 dark:text-zinc-100'
+                : 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-700/50'
                 }`}
               aria-label="Light mode"
               title="Light mode"
@@ -255,9 +257,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setTheme('dark')}
-              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'dark'
-                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-colors active:scale-95 ${theme === 'dark'
+                ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-700/50 text-zinc-900 dark:text-zinc-100'
+                : 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-700/50'
                 }`}
               aria-label="Dark mode"
               title="Dark mode"
@@ -270,9 +272,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setTheme('system')}
-              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${theme === 'system'
-                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+              className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border transition-colors active:scale-95 ${theme === 'system'
+                ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-700/50 text-zinc-900 dark:text-zinc-100'
+                : 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-700/50'
                 }`}
               aria-label="System mode"
               title="System mode"
@@ -293,9 +295,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setLocale('en' as Locale)}
-              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${locale === 'en'
-                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-colors active:scale-95 ${locale === 'en'
+                ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-700/50 text-zinc-900 dark:text-zinc-100'
+                : 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-700/50'
                 }`}
               aria-label="English"
               title="English"
@@ -308,9 +310,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setLocale('nl' as Locale)}
-              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-all active:scale-95 ${locale === 'nl'
-                ? 'bg-zinc-200 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+              className={`flex items-center justify-center gap-2.5 p-4 rounded-2xl border transition-colors active:scale-95 ${locale === 'nl'
+                ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-700/50 text-zinc-900 dark:text-zinc-100'
+                : 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-700/50'
                 }`}
               aria-label="Nederlands"
               title="Nederlands"
@@ -326,7 +328,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-500 dark:text-zinc-600">
             {t.settings.dailyGoal}
           </h3>
-          <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+          <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors rounded-2xl p-4">
             <div className="flex items-center gap-3 mb-3">
               <Target size={20} strokeWidth={1.5} className="text-zinc-400 dark:text-zinc-500" />
               <div className="flex-1">
@@ -396,6 +398,38 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           </div>
         </div>
 
+        {/* Rest Mode Section */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-500 dark:text-zinc-600">
+            {t.settings?.restMode || 'Rest Mode'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setRestModeEnabled(!restModeEnabled)}
+            className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
+            aria-label="Toggle rest mode"
+          >
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <Timer size={20} strokeWidth={1.5} className="shrink-0 text-zinc-400 dark:text-zinc-500" />
+              <div className="text-left">
+                <div className="text-sm font-medium text-zinc-900 dark:text-white">{t.settings?.restModeTitle || 'Rest period after early stops'}</div>
+                <div className="text-xs text-zinc-500 dark:text-zinc-600 mt-0.5">{t.settings?.restModeDescription || 'Enforces a cooldown period after multiple early session endings'}</div>
+              </div>
+            </div>
+            <div
+              className={`relative w-11 h-6 rounded-full transition-all shrink-0 ${restModeEnabled ? 'bg-zinc-900 dark:bg-zinc-100' : 'bg-zinc-200 dark:bg-zinc-800'
+                }`}
+            >
+              <motion.div
+                className={`absolute top-0.5 w-5 h-5 rounded-full shadow-md ${restModeEnabled ? 'bg-zinc-50 dark:bg-zinc-950' : 'bg-zinc-50 dark:bg-zinc-900'
+                  }`}
+                animate={{ left: restModeEnabled ? 22 : 2 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              />
+            </div>
+          </button>
+        </div>
+
         {/* Wake Lock Section */}
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-widest mb-4 text-zinc-500 dark:text-zinc-600">
@@ -404,8 +438,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           <button
             type="button"
             onClick={() => setWakeLockEnabled(!wakeLockEnabled)}
-            className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-50 dark:bg-zinc-900 ${wakeLockEnabled ? 'border-zinc-900 dark:border-zinc-100' : 'border-zinc-200 dark:border-zinc-800'
-              }`}
+            className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
             aria-label="Toggle wake lock"
           >
             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -432,8 +465,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={() => setScreenDimmerEnabled(!screenDimmerEnabled)}
-              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-50 dark:bg-zinc-900 mt-3 ${screenDimmerEnabled ? 'border-zinc-900 dark:border-zinc-100' : 'border-zinc-200 dark:border-zinc-800'
-                }`}
+              className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98] mt-3"
               aria-label="Toggle screen dimmer"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -466,8 +498,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           <button
             type="button"
             onClick={() => setMusicEnabled(!musicEnabled)}
-            className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-50 dark:bg-zinc-900 ${musicEnabled ? 'border-zinc-900 dark:border-zinc-100' : 'border-zinc-200 dark:border-zinc-800'
-              }`}
+            className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
             aria-label="Toggle background music"
           >
             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -499,8 +530,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={handlePickupToggle}
-              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-50 dark:bg-zinc-900 ${pickupDetectionEnabled ? 'border-zinc-900 dark:border-zinc-100' : 'border-zinc-200 dark:border-zinc-800'
-                }`}
+              className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
               aria-label="Toggle phone pickup detection"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -540,8 +570,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             <button
               type="button"
               onClick={handleNotificationsToggle}
-              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all gap-3 active:scale-[0.98] bg-zinc-50 dark:bg-zinc-900 ${notificationsEnabled ? 'border-zinc-900 dark:border-zinc-100' : 'border-zinc-200 dark:border-zinc-800'
-                }`}
+              className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
               aria-label="Toggle notifications"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -593,7 +622,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               <button
                 type="button"
                 onClick={() => setShowBugReportForm(true)}
-                className="w-full flex items-center justify-between p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all gap-3 active:scale-[0.98]"
+                className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
               >
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <Bug size={20} strokeWidth={1.5} className="shrink-0 text-zinc-400 dark:text-zinc-500" />
@@ -609,7 +638,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 onSubmit={handleBugReportSubmit}
-                className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 space-y-4"
+                className="p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 space-y-4"
               >
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
@@ -700,7 +729,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         handleClose();
                       }, 0);
                     }}
-                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                    className="p-3 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors active:scale-95 text-left"
                   >
                     <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Dashboard</div>
                     <div className="text-[10px] text-zinc-500 dark:text-zinc-600">IDLE</div>
@@ -714,7 +743,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         handleClose();
                       }, 0);
                     }}
-                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                    className="p-3 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors active:scale-95 text-left"
                   >
                     <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Focus Mode</div>
                     <div className="text-[10px] text-zinc-500 dark:text-zinc-600">LOCKED</div>
@@ -728,7 +757,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         handleClose();
                       }, 0);
                     }}
-                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                    className="p-3 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors active:scale-95 text-left"
                   >
                     <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Break Time</div>
                     <div className="text-[10px] text-zinc-500 dark:text-zinc-600">UNLOCKED</div>
@@ -742,7 +771,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                         handleClose();
                       }, 0);
                     }}
-                    className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all active:scale-95 text-left"
+                    className="p-3 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors active:scale-95 text-left"
                   >
                     <div className="text-xs font-medium text-zinc-900 dark:text-white mb-1">Emergency</div>
                     <div className="text-[10px] text-zinc-500 dark:text-zinc-600">EMERGENCY</div>
@@ -777,13 +806,13 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               href="https://www.buymeacoffee.com/yourusername"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full flex items-center justify-between p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all gap-3 active:scale-[0.98]"
+              className="w-full flex items-center justify-between p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors gap-3 active:scale-[0.98]"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <Coffee size={20} strokeWidth={1.5} className="shrink-0 text-zinc-400 dark:text-zinc-500" />
                 <div className="text-left">
                   <div className="text-sm font-medium text-zinc-900 dark:text-white">{t.settings.buyMeACoffee}</div>
-                  <div className="text-xs text-zinc-500 dark:text-zinc-600 mt-0.5">{t.settings.madeBy} IMDigital</div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-600 mt-0.5">{t.settings.buyMeACoffeeDescription || `${t.settings.madeBy} IMDigital`}</div>
                 </div>
               </div>
               <ExternalLink size={16} className="text-zinc-500 dark:text-zinc-600" />

@@ -78,6 +78,7 @@ export interface AppState {
   screenDimmerEnabled: boolean; // Screen dimmer for lock screen (saves battery)
   dailyFocusGoalMinutes: number; // Daily focus session goal in minutes (default: 60)
   userTimezone: string; // IANA timezone (e.g., 'Europe/Amsterdam', 'America/New_York')
+  restModeEnabled: boolean; // Rest mode (cooldown) after early stops - optional feature
 
   // Focus Patterns - insights (shown 1-2 at a time)
   dismissedInsights: string[]; // IDs of insights user has dismissed
@@ -120,6 +121,7 @@ export interface AppState {
   setScreenDimmerEnabled: (enabled: boolean) => void;
   setDailyFocusGoalMinutes: (minutes: number) => void;
   setUserTimezone: (timezone: string) => void;
+  setRestModeEnabled: (enabled: boolean) => void;
 
   // Task Chunking Actions
   generateSubtasks: (taskId: string, subtaskTitles: string[]) => void;

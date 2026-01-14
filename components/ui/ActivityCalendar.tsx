@@ -68,21 +68,17 @@ export const ActivityCalendar = () => {
         <button
           type="button"
           onClick={goToPreviousMonth}
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200"
-          style={{
-            backgroundColor: 'var(--bg-secondary)',
-            border: '1px solid var(--border-secondary)'
-          }}
+          className="w-10 h-10 rounded-full flex items-center justify-center transition-colors bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50"
           aria-label={t.calendar?.previousMonth || 'Previous month'}
         >
-          <ChevronLeft className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+          <ChevronLeft className="w-5 h-5 text-zinc-600 dark:text-zinc-400" />
         </button>
 
         <div className="flex items-center gap-3">
-          <h2 className="text-xl font-medium" style={{ color: 'var(--text-primary)' }}>
+          <h2 className="text-xl font-medium text-zinc-900 dark:text-white">
             {monthNames[month]}
           </h2>
-          <span className="text-xl font-light" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="text-xl font-light text-zinc-500 dark:text-zinc-600">
             {year}
           </span>
           {!isCurrentMonth() && (
@@ -91,11 +87,7 @@ export const ActivityCalendar = () => {
               animate={{ opacity: 1, scale: 1 }}
               type="button"
               onClick={goToCurrentMonth}
-              className="ml-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
-              style={{
-                backgroundColor: 'var(--bg-tertiary)',
-                color: 'var(--text-secondary)'
-              }}
+              className="ml-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 text-zinc-600 dark:text-zinc-400"
             >
               {t.calendar?.today || 'Today'}
             </motion.button>
@@ -106,16 +98,12 @@ export const ActivityCalendar = () => {
           type="button"
           onClick={goToNextMonth}
           disabled={isCurrentMonth()}
-          className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+          className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 ${
             isCurrentMonth() ? 'opacity-30 cursor-not-allowed' : ''
           }`}
-          style={{
-            backgroundColor: 'var(--bg-secondary)',
-            border: '1px solid var(--border-secondary)'
-          }}
           aria-label={t.calendar?.nextMonth || 'Next month'}
         >
-          <ChevronRight className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+          <ChevronRight className="w-5 h-5 text-zinc-600 dark:text-zinc-400" />
         </button>
       </motion.div>
 
@@ -124,19 +112,14 @@ export const ActivityCalendar = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="rounded-2xl p-4"
-        style={{
-          backgroundColor: 'var(--bg-secondary)',
-          border: '1px solid var(--border-secondary)'
-        }}
+        className="rounded-2xl p-4 bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50"
       >
         {/* Week day headers */}
         <div className="grid grid-cols-7 mb-2">
           {weekDayNames.map((day, index) => (
             <div
               key={index}
-              className="text-center text-[11px] font-medium py-2 uppercase tracking-wide"
-              style={{ color: 'var(--text-tertiary)' }}
+              className="text-center text-[11px] font-medium py-2 uppercase tracking-wide text-zinc-500 dark:text-zinc-600"
             >
               {day}
             </div>
@@ -179,55 +162,47 @@ export const ActivityCalendar = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.2 }}
-            className="rounded-2xl p-5"
-            style={{
-              backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-secondary)'
-            }}
+            className="rounded-2xl p-5 bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50"
           >
             <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                 {selectedDay.date}
               </span>
               <button
                 onClick={() => setSelectedDay(null)}
-                className="text-xs px-2 py-1 rounded-md transition-colors"
-                style={{
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-tertiary)'
-                }}
+                className="text-xs px-2 py-1 rounded-md transition-colors bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 text-zinc-500 dark:text-zinc-400"
               >
                 {t.common?.close || 'Close'}
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="text-center p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <Clock className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-                <div className="text-lg font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+              <div className="text-center p-3 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/50">
+                <Clock className="w-4 h-4 mx-auto mb-2 text-zinc-500 dark:text-zinc-500" />
+                <div className="text-lg font-light font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
                   {formatMinutes(selectedDay.totalMinutes)}
                 </div>
-                <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                <div className="text-[10px] uppercase tracking-widest mt-1 text-zinc-500 dark:text-zinc-600 font-mono">
                   {t.calendar?.focused || 'Focused'}
                 </div>
               </div>
 
-              <div className="text-center p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <Target className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-                <div className="text-lg font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+              <div className="text-center p-3 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/50">
+                <Target className="w-4 h-4 mx-auto mb-2 text-zinc-500 dark:text-zinc-500" />
+                <div className="text-lg font-light font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
                   {Math.round(selectedDay.percentage)}%
                 </div>
-                <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                <div className="text-[10px] uppercase tracking-widest mt-1 text-zinc-500 dark:text-zinc-600 font-mono">
                   {t.calendar?.ofGoal || 'Of goal'}
                 </div>
               </div>
 
-              <div className="text-center p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <Flame className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-                <div className="text-lg font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+              <div className="text-center p-3 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/50">
+                <Flame className="w-4 h-4 mx-auto mb-2 text-zinc-500 dark:text-zinc-500" />
+                <div className="text-lg font-light font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
                   {selectedDay.sessionsCount}
                 </div>
-                <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                <div className="text-[10px] uppercase tracking-widest mt-1 text-zinc-500 dark:text-zinc-600 font-mono">
                   {t.calendar?.sessions || 'Sessions'}
                 </div>
               </div>
@@ -242,51 +217,33 @@ export const ActivityCalendar = () => {
             transition={{ delay: 0.15, duration: 0.2 }}
             className="grid grid-cols-3 gap-3"
           >
-            <div
-              className="rounded-2xl p-4 text-center"
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-secondary)'
-              }}
-            >
-              <Clock className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-              <div className="text-xl font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+            <div className="rounded-2xl p-4 text-center bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors">
+              <Clock className="w-4 h-4 mx-auto mb-2 text-zinc-400 dark:text-zinc-500" />
+              <div className="text-xl font-mono font-medium text-zinc-900 dark:text-white">
                 {formatMinutes(calendarData.totalMinutes)}
               </div>
-              <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+              <div className="text-[10px] uppercase tracking-wide mt-1 text-zinc-500 dark:text-zinc-600">
                 {t.calendar?.totalFocused || 'Total'}
               </div>
             </div>
 
-            <div
-              className="rounded-2xl p-4 text-center"
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-secondary)'
-              }}
-            >
-              <Target className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-              <div className="text-xl font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+            <div className="rounded-2xl p-4 text-center bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors">
+              <Target className="w-4 h-4 mx-auto mb-2 text-zinc-400 dark:text-zinc-500" />
+              <div className="text-xl font-mono font-medium text-zinc-900 dark:text-white">
                 {Math.round(calendarData.averagePercentage)}%
               </div>
-              <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+              <div className="text-[10px] uppercase tracking-wide mt-1 text-zinc-500 dark:text-zinc-600">
                 {t.calendar?.average || 'Avg'}
               </div>
             </div>
 
-            <div
-              className="rounded-2xl p-4 text-center"
-              style={{
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-secondary)'
-              }}
-            >
-              <Flame className="w-4 h-4 mx-auto mb-2" style={{ color: 'var(--text-tertiary)' }} />
-              <div className="text-xl font-mono font-medium" style={{ color: 'var(--text-primary)' }}>
+            <div className="rounded-2xl p-4 text-center bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800/50 hover:border-zinc-700/50 transition-colors">
+              <Flame className="w-4 h-4 mx-auto mb-2 text-zinc-400 dark:text-zinc-500" />
+              <div className="text-xl font-mono font-medium text-zinc-900 dark:text-white">
                 {calendarData.daysCompleted}
-                <span style={{ color: 'var(--text-tertiary)' }}>/{calendarData.days.length}</span>
+                <span className="text-zinc-500 dark:text-zinc-600">/{calendarData.days.length}</span>
               </div>
-              <div className="text-[10px] uppercase tracking-wide mt-1" style={{ color: 'var(--text-tertiary)' }}>
+              <div className="text-[10px] uppercase tracking-wide mt-1 text-zinc-500 dark:text-zinc-600">
                 {t.calendar?.daysLabel || 'Days'}
               </div>
             </div>
@@ -303,19 +260,19 @@ export const ActivityCalendar = () => {
       >
         <div className="flex items-center gap-2">
           <ActivityRing percentage={0} size={16} strokeWidth={2} />
-          <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-600">
             {t.calendar?.noActivity || 'No activity'}
           </span>
         </div>
         <div className="flex items-center gap-2">
           <ActivityRing percentage={50} size={16} strokeWidth={2} />
-          <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-600">
             {t.calendar?.partial || 'Partial'}
           </span>
         </div>
         <div className="flex items-center gap-2">
           <ActivityRing percentage={100} size={16} strokeWidth={2} />
-          <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-600">
             {t.calendar?.goalReached || '100%+'}
           </span>
         </div>
@@ -345,14 +302,9 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber, isSelected, onSel
         transition-all duration-200 outline-none
         ${hasActivity ? 'cursor-pointer' : ''}
         ${isFuture ? 'opacity-30 cursor-default' : ''}
-        ${isSelected ? 'ring-2 ring-offset-1' : ''}
+        ${isSelected ? 'ring-2 ring-offset-1 bg-zinc-200 dark:bg-zinc-800 ring-zinc-400 dark:ring-zinc-600 ring-offset-zinc-50 dark:ring-offset-zinc-900' : ''}
+        hover:bg-zinc-100 dark:hover:bg-zinc-800
       `}
-      style={{
-        backgroundColor: isSelected ? 'var(--bg-tertiary)' : 'transparent',
-        ringColor: 'var(--text-tertiary)',
-        ringOffsetColor: 'var(--bg-secondary)'
-      }}
-      whileHover={!isFuture ? { backgroundColor: 'var(--bg-tertiary)' } : {}}
       whileTap={!isFuture ? { scale: 0.95 } : {}}
     >
       {/* Ring with day number inside */}
@@ -366,11 +318,8 @@ const DayCell: React.FC<DayCellProps> = ({ dayData, dayNumber, isSelected, onSel
         <span
           className={`
             absolute text-[11px] font-medium tabular-nums leading-none
-            ${dayData.isToday ? 'font-bold' : ''}
+            ${dayData.isToday ? 'font-bold text-zinc-900 dark:text-white' : 'text-zinc-600 dark:text-zinc-400'}
           `}
-          style={{
-            color: dayData.isToday ? 'var(--text-primary)' : 'var(--text-secondary)',
-          }}
         >
           {dayNumber}
         </span>

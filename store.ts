@@ -182,6 +182,7 @@ export const useStore = create<AppState>()(
       screenDimmerEnabled: true, // Default: enabled when wake lock is on
       dailyFocusGoalMinutes: 60, // Default: 1 hour daily goal
       userTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone, // Auto-detect user's timezone
+      restModeEnabled: true, // Default: enabled - user can disable in settings
 
       // Focus Patterns
       dismissedInsights: [],
@@ -679,10 +680,15 @@ export const useStore = create<AppState>()(
             );
           }
 
-          // Increase integrity level due to breach
-          const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+          // Increase integrity level due to breach (only if rest mode is enabled)
+          const newIntegrityLevel = state.restModeEnabled
+            ? calculateNewLevelAfterFailure(state.focusIntegrityLevel)
+            : state.focusIntegrityLevel;
           const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
-          const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+          // Only apply cooldown if rest mode is enabled
+          const cooldownEndTime = state.restModeEnabled
+            ? calculateCooldownEndTime(strictnessConfig)
+            : null;
 
           // Reset clean session streak (breach breaks the streak)
           const updatedStreaks = resetCleanStreak(state.streaks);
@@ -757,12 +763,16 @@ export const useStore = create<AppState>()(
           );
         }
 
-        // Increase integrity level due to interrupted session
-        const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+        // Increase integrity level due to interrupted session (only if rest mode is enabled)
+        const newIntegrityLevel = state.restModeEnabled
+          ? calculateNewLevelAfterFailure(state.focusIntegrityLevel)
+          : state.focusIntegrityLevel;
         const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
 
-        // Set cooldown if required by new strictness level
-        const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+        // Set cooldown if required by new strictness level (only if rest mode is enabled)
+        const cooldownEndTime = state.restModeEnabled
+          ? calculateCooldownEndTime(strictnessConfig)
+          : null;
 
         // Check if there are unreviewed thoughts from this session
         const sessionThoughts = state.thoughtDumps.filter(
@@ -846,9 +856,14 @@ export const useStore = create<AppState>()(
               startFocus();
             } else {
               // User is NOT in the app when break ends - BREACH!
-              const newIntegrityLevel = calculateNewLevelAfterFailure(focusIntegrityLevel);
+              const { restModeEnabled } = get();
+              const newIntegrityLevel = restModeEnabled
+                ? calculateNewLevelAfterFailure(focusIntegrityLevel)
+                : focusIntegrityLevel;
               const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
-              const newCooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+              const newCooldownEndTime = restModeEnabled
+                ? calculateCooldownEndTime(strictnessConfig)
+                : null;
 
               // Reset clean session streak (breach breaks the streak)
               const updatedStreaks = resetCleanStreak(get().streaks);
@@ -1094,12 +1109,17 @@ export const useStore = create<AppState>()(
 
         // If the app loads and the state is LOCKED or EMERGENCY, it means the user
         // killed the app (closed tab/swipe away) instead of using the proper exit.
-        // PUNISHMENT: Go to BREACHED mode + increase strictness.
+        // PUNISHMENT: Go to BREACHED mode + increase strictness (only if rest mode is enabled).
         if (state.mode === AppMode.LOCKED || state.mode === AppMode.EMERGENCY) {
-          // Increase integrity level due to breach
-          const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+          // Increase integrity level due to breach (only if rest mode is enabled)
+          const newIntegrityLevel = state.restModeEnabled
+            ? calculateNewLevelAfterFailure(state.focusIntegrityLevel)
+            : state.focusIntegrityLevel;
           const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
-          const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+          // Only apply cooldown if rest mode is enabled
+          const cooldownEndTime = state.restModeEnabled
+            ? calculateCooldownEndTime(strictnessConfig)
+            : null;
 
           // Reset clean session streak (breach breaks the streak)
           const updatedStreaks = resetCleanStreak(state.streaks);
@@ -1179,9 +1199,15 @@ export const useStore = create<AppState>()(
 
       recordInterruptedSession: () => {
         const state = get();
-        const newIntegrityLevel = calculateNewLevelAfterFailure(state.focusIntegrityLevel);
+        // Only increase strictness if rest mode is enabled
+        const newIntegrityLevel = state.restModeEnabled
+          ? calculateNewLevelAfterFailure(state.focusIntegrityLevel)
+          : state.focusIntegrityLevel;
         const strictnessConfig = getStrictnessConfig(newIntegrityLevel);
-        const cooldownEndTime = calculateCooldownEndTime(strictnessConfig);
+        // Only apply cooldown if rest mode is enabled
+        const cooldownEndTime = state.restModeEnabled
+          ? calculateCooldownEndTime(strictnessConfig)
+          : null;
 
         set({
           focusIntegrityLevel: newIntegrityLevel,
@@ -1239,6 +1265,10 @@ export const useStore = create<AppState>()(
 
       setUserTimezone: (timezone) => {
         set({ userTimezone: timezone });
+      },
+
+      setRestModeEnabled: (enabled) => {
+        set({ restModeEnabled: enabled });
       },
 
       // --- Task Chunking Actions ---
