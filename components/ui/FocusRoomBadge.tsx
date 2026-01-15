@@ -78,9 +78,10 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
                             style={{ zIndex: 3 - i }}
                         >
                             {/* Pulse ring for focusing participants */}
-                            <AnimatePresence>
+                            <AnimatePresence mode="wait">
                                 {isFocusing && (
                                     <motion.div
+                                        key={`pulse-${p.id}`}
                                         className="absolute inset-0 rounded-full"
                                         style={{
                                             backgroundColor: '#22c55e',
@@ -93,7 +94,7 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
                                             opacity: [0.6, 0.2, 0.6],
                                             scale: [1, 1.15, 1],
                                         }}
-                                        exit={{ opacity: 0, scale: 0.9 }}
+                                        exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.3, repeat: 0 } }}
                                         transition={{
                                             duration: 2,
                                             repeat: Infinity,

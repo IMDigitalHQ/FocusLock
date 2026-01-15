@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store';
 import { Button } from '../ui/Button';
-import { Plus, X, Play, TrendingUp, Layers, Shield, ShieldAlert, ShieldCheck, Settings, Users, Sparkles, Infinity, Calendar } from 'lucide-react';
+import { Plus, X, Play, TrendingUp, Layers, Shield, ShieldAlert, ShieldCheck, Settings, Users, Sparkles, Infinity, Calendar, MoreVertical } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstallPrompt } from '../ui/InstallPrompt';
 import InsightsScreen from './InsightsScreen';
@@ -72,6 +72,7 @@ const Dashboard: React.FC = () => {
   const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
   const [actualNotificationCount, setActualNotificationCount] = useState(0);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   // Ref for task input to auto-focus when add task modal opens
   const taskInputRef = useRef<HTMLInputElement>(null);
@@ -444,8 +445,8 @@ const Dashboard: React.FC = () => {
             </AnimatePresence>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-
+        {/* Desktop navigation */}
+        <div className="hidden sm:flex items-center gap-3">
           <button
             type="button"
             onClick={() => setShowInsights(true)}
@@ -473,6 +474,76 @@ const Dashboard: React.FC = () => {
             <Settings className="w-5 h-5 group-hover:scale-110 transition-transform" strokeWidth={1.5} />
             <span className="text-[9px] uppercase tracking-wider font-mono">{t.settings?.title || 'Settings'}</span>
           </button>
+        </div>
+
+        {/* Mobile menu button */}
+        <div className="relative sm:hidden">
+          <button
+            type="button"
+            onClick={() => setShowMobileMenu(!showMobileMenu)}
+            className="p-2 text-zinc-500 hover:text-zinc-300 transition-colors"
+            aria-label="Open menu"
+          >
+            <MoreVertical className="w-5 h-5" strokeWidth={1.5} />
+          </button>
+
+          {/* Mobile dropdown menu */}
+          <AnimatePresence>
+            {showMobileMenu && (
+              <>
+                {/* Backdrop */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowMobileMenu(false)}
+                />
+                {/* Menu */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute right-0 top-full mt-2 w-48 bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden shadow-2xl z-50"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowInsights(true);
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <TrendingUp className="w-4 h-4" strokeWidth={1.5} />
+                    <span className="text-sm">{t.dashboard.stats}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCalendar(true);
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <Calendar className="w-4 h-4" strokeWidth={1.5} />
+                    <span className="text-sm">{t.calendar?.title || 'Calendar'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSettings(true);
+                      setShowMobileMenu(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <Settings className="w-4 h-4" strokeWidth={1.5} />
+                    <span className="text-sm">{t.settings?.title || 'Settings'}</span>
+                  </button>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
