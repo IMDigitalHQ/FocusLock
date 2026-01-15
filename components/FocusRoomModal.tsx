@@ -67,9 +67,16 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
                                 // Clean URL
                                 window.history.replaceState({}, '', window.location.pathname);
                             })
-                            .catch(() => {
+                            .catch((err) => {
                                 setConnectionStatus('error');
-                                setError('Could not connect to room');
+                                const errorMessage = err instanceof Error ? err.message : '';
+                                if (errorMessage === 'connection_timeout') {
+                                    setError(t.focusRooms?.connectionTimeout || 'Connection timed out');
+                                } else if (errorMessage === 'room_not_found') {
+                                    setError(t.focusRooms?.roomNotFound || 'Room not found');
+                                } else {
+                                    setError(t.focusRooms?.connectionFailed || 'Could not connect');
+                                }
                             });
                     }
                 }, 100);
@@ -155,7 +162,15 @@ export const FocusRoomModal: React.FC<FocusRoomModalProps> = ({
             setConnectionStatus('connected');
         } catch (err) {
             setConnectionStatus('error');
-            setError(t.focusRooms?.connectionFailed || 'Could not connect to room');
+            // Show specific error message based on error type
+            const errorMessage = err instanceof Error ? err.message : '';
+            if (errorMessage === 'connection_timeout') {
+                setError(t.focusRooms?.connectionTimeout || 'Connection timed out');
+            } else if (errorMessage === 'room_not_found') {
+                setError(t.focusRooms?.roomNotFound || 'Room not found');
+            } else {
+                setError(t.focusRooms?.connectionFailed || 'Could not connect to room');
+            }
         }
     }, [userName, roomCode, t]);
 

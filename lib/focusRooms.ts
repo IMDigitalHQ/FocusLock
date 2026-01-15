@@ -101,6 +101,19 @@ function codeToPeerId(code: string): string {
 
 const ROOM_STORAGE_KEY = 'focuslock-room-state';
 
+// ICE servers for better NAT traversal (especially important for iOS)
+const ICE_SERVERS: RTCIceServer[] = [
+    // Google's public STUN servers
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    // Twilio's public STUN server
+    { urls: 'stun:global.stun.twilio.com:3478' },
+];
+
+// Connection timeout (longer for mobile/iOS which can have slower WebRTC handshakes)
+const CONNECTION_TIMEOUT_MS = 25000;
+
 interface StoredRoomState {
     roomCode: string;
     userName: string;
@@ -222,6 +235,7 @@ class FocusRoomService {
         return new Promise((resolve, reject) => {
             this.peer = new Peer(peerId, {
                 debug: 1,
+                config: { iceServers: ICE_SERVERS },
             });
 
             this.peer.on('open', (id) => {
@@ -300,6 +314,7 @@ class FocusRoomService {
         return new Promise((resolve, reject) => {
             this.peer = new Peer(peerId, {
                 debug: 1,
+                config: { iceServers: ICE_SERVERS },
             });
 
             this.peer.on('open', (id) => {
@@ -347,8 +362,33 @@ class FocusRoomService {
 
     /**
      * Join an existing Focus Room
+     * Includes retry logic for iOS/mobile which can have slower WebRTC handshakes
      */
-    async joinRoom(code: string, userName: string): Promise<FocusRoom> {
+    async joinRoom(code: string, userName: string, maxRetries = 2): Promise<FocusRoom> {
+        let lastError: Error | null = null;
+
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                return await this.attemptJoinRoom(code, userName);
+            } catch (error) {
+                lastError = error as Error;
+                // Clean up before retry
+                this.cleanup();
+
+                if (attempt < maxRetries) {
+                    // Wait a bit before retrying (exponential backoff)
+                    await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+                }
+            }
+        }
+
+        throw lastError || new Error('Failed to join room');
+    }
+
+    /**
+     * Single attempt to join a room
+     */
+    private async attemptJoinRoom(code: string, userName: string): Promise<FocusRoom> {
         const hostPeerId = codeToPeerId(code.toUpperCase());
 
         this.connectionCallback?.('connecting');
@@ -356,6 +396,7 @@ class FocusRoomService {
         return new Promise((resolve, reject) => {
             this.peer = new Peer({
                 debug: 1,
+                config: { iceServers: ICE_SERVERS },
             });
 
             this.peer.on('open', (id) => {
@@ -404,15 +445,14 @@ class FocusRoomService {
                     this.connectionCallback?.('disconnected');
                 });
 
-                conn.on('error', (err) => {
-                    this.connectionCallback?.('error', 'Kan niet verbinden met room. Controleer de code.');
-                    reject(new Error('Room not found'));
+                conn.on('error', () => {
+                    reject(new Error('room_not_found'));
                 });
 
-                // Wait for sync response
+                // Wait for sync response (longer timeout for iOS/mobile)
                 const timeout = setTimeout(() => {
-                    reject(new Error('Connection timeout'));
-                }, 10000);
+                    reject(new Error('connection_timeout'));
+                }, CONNECTION_TIMEOUT_MS);
 
                 const waitForSync = (msg: RoomMessage) => {
                     if (msg.type === 'sync_response' && msg.payload?.room) {

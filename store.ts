@@ -32,6 +32,8 @@ import { FocusInsight, ThoughtDump } from './types';
 const MIN_FOCUS_FOR_REWARD_MS = 15 * 60 * 1000; // 15 minutes
 const REWARD_RATIO = 0.3; // 30%
 const MAX_REWARD_MS = 20 * 60 * 1000; // 20 minutes max
+const PERSIST_VERSION = 2; // Drop heavy history from localStorage
+const PERSIST_KEY = 'focus-lock-storage';
 
 /**
  * Helper: Check if there's a pending update and reload if focus session ended
@@ -1714,12 +1716,54 @@ export const useStore = create<AppState>()(
       },
     }),
     {
-      name: 'focus-lock-storage',
+      name: PERSIST_KEY,
+      version: PERSIST_VERSION,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => {
-        // Exclude transient UI state from persistence
-        const { showThoughtReview, sessionThoughtsToReview, currentCoachMessage, ...persistedState } = state;
-        return persistedState;
+      // Persist only light, real-time state; history stays in IndexedDB to avoid blocking rehydration
+      partialize: (state) => ({
+        mode: state.mode,
+        currentSessionId: state.currentSessionId,
+        currentTaskId: state.currentTaskId,
+        unlockEndTime: state.unlockEndTime,
+        lastFocusDuration: state.lastFocusDuration,
+        focusIntegrityLevel: state.focusIntegrityLevel,
+        consecutiveSuccesses: state.consecutiveSuccesses,
+        cooldownEndTime: state.cooldownEndTime,
+        lastBreachTime: state.lastBreachTime,
+        streaks: state.streaks,
+        tasks: state.tasks,
+        wakeLockEnabled: state.wakeLockEnabled,
+        musicEnabled: state.musicEnabled,
+        musicVolume: state.musicVolume,
+        suggestedFocusDuration: state.suggestedFocusDuration,
+        pickupDetectionEnabled: state.pickupDetectionEnabled,
+        pickupDetectionPermissionGranted: state.pickupDetectionPermissionGranted,
+        notificationsEnabled: state.notificationsEnabled,
+        screenDimmerEnabled: state.screenDimmerEnabled,
+        dailyFocusGoalMinutes: state.dailyFocusGoalMinutes,
+        userTimezone: state.userTimezone,
+        restModeEnabled: state.restModeEnabled,
+        dismissedInsights: state.dismissedInsights,
+        lastInsightShownDate: state.lastInsightShownDate,
+        activeSubtaskId: state.activeSubtaskId,
+        coachState: state.coachState,
+      }),
+      migrate: (persistedState, version) => {
+        if (!persistedState || version >= PERSIST_VERSION) {
+          return persistedState as any;
+        }
+
+        const {
+          sessions,
+          thoughtDumps,
+          sessionThoughtsToReview,
+          currentCoachMessage,
+          showThoughtReview,
+          breakClaimedDuringSession,
+          ...lightState
+        } = persistedState as any;
+
+        return { ...lightState, version: PERSIST_VERSION };
       },
     }
   )

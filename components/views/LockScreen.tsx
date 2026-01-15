@@ -1027,15 +1027,15 @@ const LockScreen: React.FC = () => {
             {formatTime(elapsedMs)}
           </div>
           <div className="flex flex-col items-center gap-2 mt-4">
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg text-zinc-500 font-light text-center max-w-[80%]">
+            <div className="flex items-center gap-3 w-full max-w-md justify-center">
+              <h2 className="text-lg text-zinc-500 font-light truncate">
                 {activeTask.title}
               </h2>
               {availableTasks.length > 0 && !isInRoom && (
                 <button
                   type="button"
                   onClick={() => setShowTaskSwitcher(true)}
-                  className="text-zinc-700 hover:text-zinc-500 transition-colors"
+                  className="text-zinc-700 hover:text-zinc-500 transition-colors flex-shrink-0"
                   aria-label={t?.taskSwitcher?.switchTask || 'Switch task'}
                   title={t?.taskSwitcher?.switchTask || 'Switch task'}
                 >
