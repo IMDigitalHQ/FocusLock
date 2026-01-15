@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import type { FocusSession } from '../../types';
@@ -72,6 +72,16 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
             screenY: rect.top,
         });
     };
+
+    // Close tooltip when clicking anywhere outside
+    useEffect(() => {
+        if (!tooltip) return;
+
+        const handleClickOutside = () => setTooltip(null);
+        document.addEventListener('click', handleClickOutside);
+
+        return () => document.removeEventListener('click', handleClickOutside);
+    }, [tooltip]);
 
     return (
         <motion.div
