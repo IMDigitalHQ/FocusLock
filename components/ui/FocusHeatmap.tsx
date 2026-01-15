@@ -1,10 +1,20 @@
-import React, { useMemo } from 'react';
-import { motion } from 'framer-motion';
+import React, { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import type { FocusSession } from '../../types';
 import { generateHeatmapData } from '../../lib/focusAnalytics';
 
 interface FocusHeatmapProps {
     sessions: FocusSession[];
+}
+
+interface TooltipData {
+    day: string;
+    hour: number;
+    minutes: number;
+    sessions: number;
+    screenX: number;
+    screenY: number;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -15,6 +25,8 @@ const HOURS = [0, 6, 12, 18]; // Show labels at these hours
  * Vanilla SVG for minimal bundle size
  */
 export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
+    const [tooltip, setTooltip] = useState<TooltipData | null>(null);
+
     const { grid, maxMinutes } = useMemo(() => {
         const data = generateHeatmapData(sessions);
         let max = 0;
@@ -43,13 +55,32 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
     const width = labelWidth + 24 * (cellSize + gap);
     const height = labelHeight + 7 * (cellSize + gap);
 
+    const handleCellClick = (
+        e: React.MouseEvent,
+        dayIndex: number,
+        hourIndex: number,
+        cell: { minutes: number; sessions: number }
+    ) => {
+        const rect = (e.target as SVGRectElement).getBoundingClientRect();
+
+        setTooltip({
+            day: DAYS[dayIndex],
+            hour: hourIndex,
+            minutes: cell.minutes > 0 ? Math.max(1, Math.round(cell.minutes)) : 0,
+            sessions: cell.sessions,
+            screenX: rect.left + rect.width / 2,
+            screenY: rect.top,
+        });
+    };
+
     return (
         <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="overflow-x-auto"
+            className="relative"
+            onClick={() => setTooltip(null)}
         >
-            <svg width={width} height={height} className="block mx-auto">
+            <svg viewBox={`0 0 ${width} ${height}`} className="block mx-auto w-full max-w-full" preserveAspectRatio="xMidYMid meet">
                 {/* Hour labels */}
                 {HOURS.map(hour => (
                     <text
@@ -89,22 +120,47 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
                                     width={cellSize}
                                     height={cellSize}
                                     rx={2}
-                                    fill={cell.minutes > 0 ? '#3b82f6' : '#27272a'}
+                                    fill={cell.minutes > 0 ? '#fafafa' : '#27272a'}
                                     fillOpacity={opacity}
                                     className="cursor-pointer hover:stroke-zinc-500 hover:stroke-1"
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     transition={{ delay: (dayIndex * 24 + hourIndex) * 0.002 }}
-                                >
-                                    <title>
-                                        {DAYS[dayIndex]} {hourIndex}:00 - {Math.round(cell.minutes)} min ({cell.sessions} sessions)
-                                    </title>
-                                </motion.rect>
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleCellClick(e, dayIndex, hourIndex, cell);
+                                    }}
+                                />
                             );
                         })}
                     </g>
                 ))}
             </svg>
+
+            {/* Tooltip via Portal */}
+            {tooltip && createPortal(
+                <AnimatePresence>
+                    <motion.div
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 4 }}
+                        className="fixed bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-3 text-xs font-mono shadow-xl z-[9999] pointer-events-none whitespace-nowrap"
+                        style={{
+                            left: tooltip.screenX,
+                            top: tooltip.screenY - 60,
+                            transform: 'translateX(-50%)',
+                        }}
+                    >
+                        <div className="text-zinc-100 font-medium text-sm">
+                            {tooltip.day} {tooltip.hour}:00
+                        </div>
+                        <div className="text-zinc-400 mt-1">
+                            {tooltip.minutes} min · {tooltip.sessions} sessions
+                        </div>
+                    </motion.div>
+                </AnimatePresence>,
+                document.body
+            )}
 
             {/* Legend */}
             <div className="flex items-center justify-center gap-2 mt-3 text-[10px] text-zinc-600 font-mono">
@@ -113,7 +169,7 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
                     <div
                         key={i}
                         className="w-3 h-3 rounded-sm"
-                        style={{ backgroundColor: `rgba(59, 130, 246, ${opacity})` }}
+                        style={{ backgroundColor: `rgba(250, 250, 250, ${opacity})` }}
                     />
                 ))}
                 <span>More</span>

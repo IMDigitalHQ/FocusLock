@@ -488,6 +488,7 @@ export const nl: Translation = {
     interrupted: 'Onderbroken',
     failureRate: 'Faalpercentage',
     successRate: 'Succespercentage',
+    noRecentSessions: 'Geen sessies in de laatste 7 dagen',
   },
 
   // Notifications

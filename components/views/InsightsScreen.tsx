@@ -350,29 +350,36 @@ const InsightsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               {t.insightsScreen.last7Days}
             </h2>
             <div className="bg-zinc-900/30 border border-zinc-800/50 rounded-2xl p-6">
-              <div className="flex items-end justify-between gap-2 h-40">
-                {stats.last7Days.map((day, idx) => {
-                  const heightPercent = maxMinutes > 0 ? (day.totalMinutes / maxMinutes) * 100 : 0;
-                  return (
-                    <motion.div
-                      key={idx}
-                      className="flex-1 flex flex-col items-center gap-2"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                    >
-                      <div className="w-full relative" style={{ height: '100px' }}>
-                        <div
-                          className="absolute bottom-0 w-full bg-zinc-600 rounded-t-lg hover:bg-zinc-500 transition-colors cursor-pointer"
-                          style={{ height: `${heightPercent}%`, minHeight: day.totalMinutes > 0 ? '4px' : '0' }}
-                          title={`${day.totalMinutes} minutes`}
-                        />
-                      </div>
-                      <div className="text-[10px] text-zinc-600 font-mono w-full text-center truncate">{day.date}</div>
-                    </motion.div>
-                  );
-                })}
-              </div>
+              {stats.last7Days.every(day => day.totalMinutes === 0) ? (
+                <div className="flex flex-col items-center justify-center h-40 text-center">
+                  <Calendar size={24} className="text-zinc-700 mb-2" />
+                  <p className="text-zinc-600 text-sm">{t.insightsScreen.noRecentSessions}</p>
+                </div>
+              ) : (
+                <div className="flex items-end justify-between gap-2 h-40">
+                  {stats.last7Days.map((day, idx) => {
+                    const heightPercent = maxMinutes > 0 ? (day.totalMinutes / maxMinutes) * 100 : 0;
+                    return (
+                      <motion.div
+                        key={idx}
+                        className="flex-1 flex flex-col items-center gap-2"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.05 }}
+                      >
+                        <div className="w-full relative" style={{ height: '100px' }}>
+                          <div
+                            className="absolute bottom-0 w-full bg-zinc-600 rounded-t-lg hover:bg-zinc-500 transition-colors cursor-pointer"
+                            style={{ height: `${heightPercent}%`, minHeight: day.totalMinutes > 0 ? '4px' : '0' }}
+                            title={`${day.totalMinutes} minutes`}
+                          />
+                        </div>
+                        <div className="text-[10px] text-zinc-600 font-mono w-full text-center truncate">{day.date}</div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

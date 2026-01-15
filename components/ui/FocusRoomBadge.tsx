@@ -66,9 +66,22 @@ export const FocusRoomBadge: React.FC<FocusRoomBadgeProps> = ({ participants, on
                             : `${participants.length} ${t.focusRooms?.participants || 'participants'}`}
                 </span>
             </div>
-            {/* Participant Avatars */}
+            {/* Participant Avatars - sorted: focusing first, then resting, then idle */}
             <div className="flex -space-x-2 ml-1">
-                {participants.slice(0, 3).map((p, i) => {
+                {[...participants]
+                    .sort((a, b) => {
+                        // Focusing participants first
+                        if (a.isFocusing && !b.isFocusing) return -1;
+                        if (!a.isFocusing && b.isFocusing) return 1;
+                        // Then resting participants
+                        const aResting = !a.isFocusing && a.unlockEndTime && a.unlockEndTime > now;
+                        const bResting = !b.isFocusing && b.unlockEndTime && b.unlockEndTime > now;
+                        if (aResting && !bResting) return -1;
+                        if (!aResting && bResting) return 1;
+                        return 0;
+                    })
+                    .slice(0, 3)
+                    .map((p, i) => {
                     const isFocusing = p.isFocusing;
 
                     return (

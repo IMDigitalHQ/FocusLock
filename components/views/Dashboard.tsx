@@ -1100,7 +1100,7 @@ const Dashboard: React.FC = () => {
               hasNotifications={actualNotificationCount > 0}
               voiceSupported={voiceSupported}
               isInFocusRoom={isInFocusRoom}
-              canStartFocus={activeTasks.length > 0 || (isInFocusRoom && sharedTasks.length > 0)}
+              canStartFocus={activeTasks.length > 0 || (isInFocusRoom && sharedTasks.some(task => task.assignedTo === focusRoomService.getLocalParticipant()?.id && !task.isSubtask))}
               startFocusLabel={t.dashboard?.startFocusSession || 'Start Focus'}
               cooldownLabel={t.dashboard?.inCooldown || 'In rest period...'}
               noTasksLabel={t.dashboard?.addFirstTask || 'Add a task first'}

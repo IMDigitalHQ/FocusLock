@@ -487,6 +487,7 @@ export const en = {
     interrupted: 'Interrupted',
     failureRate: 'Failure Rate',
     successRate: 'Success Rate',
+    noRecentSessions: 'No sessions in the last 7 days',
   },
 
   // Notifications
