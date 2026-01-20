@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import type { FocusSession } from '../../types';
 import { generateHeatmapData } from '../../lib/focusAnalytics';
+import { useLocale } from '../../hooks/useLocale';
 
 interface FocusHeatmapProps {
     sessions: FocusSession[];
@@ -17,7 +18,6 @@ interface TooltipData {
     screenY: number;
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HOURS = [0, 6, 12, 18]; // Show labels at these hours
 
 /**
@@ -25,7 +25,19 @@ const HOURS = [0, 6, 12, 18]; // Show labels at these hours
  * Vanilla SVG for minimal bundle size
  */
 export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
+    const { t } = useLocale();
     const [tooltip, setTooltip] = useState<TooltipData | null>(null);
+
+    // Weekday abbreviations from translations
+    const DAYS = [
+        t.weekdays.short.sunday,
+        t.weekdays.short.monday,
+        t.weekdays.short.tuesday,
+        t.weekdays.short.wednesday,
+        t.weekdays.short.thursday,
+        t.weekdays.short.friday,
+        t.weekdays.short.saturday,
+    ];
 
     const { grid, maxMinutes } = useMemo(() => {
         const data = generateHeatmapData(sessions);
@@ -43,7 +55,7 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
     if (sessions.length < 3) {
         return (
             <div className="text-center py-8 text-zinc-600 text-sm">
-                Need more sessions to show heatmap
+                {t.focusHeatmap.needMoreSessions}
             </div>
         );
     }
@@ -165,7 +177,7 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
                             {tooltip.day} {tooltip.hour}:00
                         </div>
                         <div className="text-zinc-400 mt-1">
-                            {tooltip.minutes} min · {tooltip.sessions} sessions
+                            {tooltip.minutes} {t.focusHeatmap.minutes} · {tooltip.sessions} {t.focusHeatmap.sessions}
                         </div>
                     </motion.div>
                 </AnimatePresence>,
@@ -174,7 +186,7 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
 
             {/* Legend */}
             <div className="flex items-center justify-center gap-2 mt-3 text-[10px] text-zinc-600 font-mono">
-                <span>Less</span>
+                <span>{t.focusHeatmap.less}</span>
                 {[0.1, 0.3, 0.5, 0.7, 1].map((opacity, i) => (
                     <div
                         key={i}
@@ -182,7 +194,7 @@ export const FocusHeatmap: React.FC<FocusHeatmapProps> = ({ sessions }) => {
                         style={{ backgroundColor: `rgba(250, 250, 250, ${opacity})` }}
                     />
                 ))}
-                <span>More</span>
+                <span>{t.focusHeatmap.more}</span>
             </div>
         </motion.div>
     );

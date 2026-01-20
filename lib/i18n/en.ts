@@ -563,6 +563,15 @@ export const en = {
     finishedSession: 'finished their session',
   },
 
+  // Focus Heatmap
+  focusHeatmap: {
+    needMoreSessions: 'Need more sessions to show heatmap',
+    minutes: 'min',
+    sessions: 'sessions',
+    less: 'Less',
+    more: 'More',
+  },
+
   // Calendar
   calendar: {
     title: 'Calendar',

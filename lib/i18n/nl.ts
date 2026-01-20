@@ -564,6 +564,15 @@ export const nl: Translation = {
     finishedSession: 'heeft de sessie voltooid',
   },
 
+  // Focus Heatmap
+  focusHeatmap: {
+    needMoreSessions: 'Meer sessies nodig om heatmap te tonen',
+    minutes: 'min',
+    sessions: 'sessies',
+    less: 'Minder',
+    more: 'Meer',
+  },
+
   // Calendar
   calendar: {
     title: 'Kalender',

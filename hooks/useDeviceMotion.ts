@@ -39,9 +39,16 @@ export function useDeviceMotion(
 ): DeviceMotionState {
     const { pickupDetectionPermissionGranted, setPickupDetectionPermissionGranted } = useStore();
     const [isSupported, setIsSupported] = useState(false);
-    const [hasPermission, setHasPermission] = useState<boolean | null>(pickupDetectionPermissionGranted ? true : null);
+    // Initialize hasPermission based on stored permission state
+    const [hasPermission, setHasPermission] = useState<boolean | null>(() => {
+        // If we previously granted permission, assume it's still valid
+        if (pickupDetectionPermissionGranted) return true;
+        return null;
+    });
     const [permissionDenied, setPermissionDenied] = useState(false);
     const [pickupCount, setPickupCount] = useState(0);
+    // Track if we've confirmed permission works via received events
+    const permissionConfirmed = useRef<boolean>(pickupDetectionPermissionGranted);
 
     const lastPickupTime = useRef<number>(0);
     const lastFlatTime = useRef<number>(0);
@@ -52,6 +59,15 @@ export function useDeviceMotion(
 
     // Debug state
     const [debugValues, setDebugValues] = useState({ acc: 0, beta: 0, flat: false, upright: false });
+
+    // Sync permissionConfirmed ref when store value changes (handles hydration from localStorage)
+    useEffect(() => {
+        if (pickupDetectionPermissionGranted) {
+            permissionConfirmed.current = true;
+            // Also update hasPermission state if it wasn't set yet
+            setHasPermission(prev => prev === null ? true : prev);
+        }
+    }, [pickupDetectionPermissionGranted]);
 
     // Check if API is supported
     useEffect(() => {
@@ -64,8 +80,9 @@ export function useDeviceMotion(
         if (supported && typeof (window.DeviceMotionEvent as any).requestPermission !== 'function') {
             // Android or older iOS - permission not needed
             setHasPermission(true);
+            setPickupDetectionPermissionGranted(true);
         }
-    }, []);
+    }, [setPickupDetectionPermissionGranted]);
 
     // When enabled, try to detect if permission was already granted
     // This handles the case where permission was granted in Settings but hook was mounted after
@@ -81,6 +98,7 @@ export function useDeviceMotion(
             const testMotionHandler = () => {
                 if (!hasReceivedEvent) {
                     hasReceivedEvent = true;
+                    permissionConfirmed.current = true;
                     setHasPermission(true);
                     setPickupDetectionPermissionGranted(true);
                 }
@@ -89,6 +107,7 @@ export function useDeviceMotion(
             const testOrientationHandler = () => {
                 if (!hasReceivedEvent) {
                     hasReceivedEvent = true;
+                    permissionConfirmed.current = true;
                     setHasPermission(true);
                     setPickupDetectionPermissionGranted(true);
                 }
@@ -99,9 +118,11 @@ export function useDeviceMotion(
 
             // Give it a longer window since phone might be stationary
             const timeout = setTimeout(() => {
-                // After 3 seconds, if no events received, permission is likely NOT granted
-                // Don't auto-grant permission - require explicit user action
-                if (!hasReceivedEvent && hasPermission === null) {
+                // After 3 seconds, if no events received AND we don't have stored permission,
+                // permission is likely NOT granted. Don't auto-grant permission.
+                // IMPORTANT: If pickupDetectionPermissionGranted is true (from localStorage),
+                // we trust it and don't reset - the phone might just be stationary.
+                if (!hasReceivedEvent && !permissionConfirmed.current && !pickupDetectionPermissionGranted) {
                     setHasPermission(false);
                     setPermissionDenied(true);
                     setPickupDetectionPermissionGranted(false);
@@ -114,7 +135,7 @@ export function useDeviceMotion(
                 window.removeEventListener('deviceorientation', testOrientationHandler);
             };
         }
-    }, [isEnabled, isSupported, hasPermission]);
+    }, [isEnabled, isSupported, pickupDetectionPermissionGranted, setPickupDetectionPermissionGranted]);
 
     // Request permission (iOS 13+)
     const requestPermission = useCallback(async (): Promise<boolean> => {
