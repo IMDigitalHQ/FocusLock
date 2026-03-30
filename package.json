@@ -15,14 +15,14 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
-    "@mlc-ai/web-llm": "^0.2.80",
-    "framer-motion": "^12.25.0",
+    "@mlc-ai/web-llm": "^0.2.82",
+    "framer-motion": "^12.38.0",
     "lucide-react": "^0.562.0",
     "peerjs": "^1.5.5",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
     "uuid": "^13.0.0",
-    "zustand": "^5.0.9"
+    "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
